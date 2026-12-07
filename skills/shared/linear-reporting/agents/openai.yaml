@@ -1,0 +1,12 @@
+interface:
+  display_name: "linear-reporting"
+  short_description: "Keep Linear readable as a product manager's view"
+  default_prompt: "Use $linear-reporting to organise Linear issues and write workpads, decision requests, and project status updates a product manager can follow."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "linear"
+      description: "Linear MCP server"
+      transport: "streamable_http"
+      url: "https://mcp.linear.app/mcp"

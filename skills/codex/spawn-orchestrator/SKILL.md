@@ -75,6 +75,7 @@ For each eligible issue admitted by the selected concurrency mode and current ca
 - constraints, non-goals, and the verification the child must run, including any review it must run on its own PR (for example `$adversarial-review` when the user requested it); the child spawns, reads, and closes those reviews itself;
 - owned paths and APIs, and any repository-declared exclusive resource the issue must not use (the orchestrator has already scheduled around it);
 - the Worker Autonomy block below, verbatim;
+- the Linear workpad block from `~/.codex/skills/linear-reporting/worker-block.md`, verbatim, followed by one line giving this session's name as the run name, in every initial and resume prompt;
 - the common Worker Testing Guidance block and exactly one verification-mode block below, verbatim; include the selected mode in every resume brief and pass it to any worker-created subagents;
 - the branch to work on (`codex/<issue-key>-<slug>`) and the base branch to target;
 - this thread's identity, the original invocation reference and scope, completion mode, and selected merge actor: by default, changes verified under the testing policy, branch pushed, draft PR opened against the base branch, and Linear issue updated; with `--automerge`, include the Optional Automerge procedure below and tell the child who performs the merge;
@@ -249,13 +250,25 @@ Rules for the message and what follows:
 - If the child is still running when the denial is seen, leave it running. If it stopped with `blocked`, do not message it until the user answers. Unrelated children keep going.
 - Wait for the answer, act on it once, then return to passive monitoring. Include the open question in every report until it is answered. A second denial on the same issue gets a new message with the new evidence.
 
+## Linear Reporting
+
+The user follows the run in Linear the way a product manager would, without opening this session. `$linear-reporting` owns how issues are organised and how every comment and update is written. Read it once at run start, with the two writing skills it names. This run's duties:
+
+- **At planning:** for every issue the run owns, fill empty fields only: milestone, type label, priority, and a blocked-by relation for any dependency that exists only in prose. Name an issue with no project, or a project with no milestones, in the first report; do not move or rewrite it.
+- **Workpads:** each child keeps the one workpad comment on its issue, as the block in its brief says. At completion, read the workpad as part of verifying that Linear reflects reality. If the final report carries a `Workpad` section because the child could not reach Linear, post or update the comment yourself.
+- **Discovered work:** search Linear for each item a final report lists as newly discovered. File the ones that are real and not duplicates as new issues in the same project: unassigned, in the team's backlog status, related to the issue that found them, with the `Found during work` label (`Follow-up` for a review or post-merge finding). Filing is not dispatching; the run's backlog is still what the user requested.
+- **Decisions:** when a Sandbox Denials or Stalled Work question, or another decision for the user, concerns an issue, also post the decision request on that issue and label it, as `$linear-reporting` describes. When the user answers in this session, record the answer in that comment's thread and remove the label. This session stays the only place the user answers.
+- **Project updates:** at each Report trigger, decide whether the project is due an update under `$linear-reporting` (its health changed, a milestone completed, a decision opened, the run ended, or a day passed since the last one) and post it before the chat report. Take the health from its rules: a stalled, failed, or blocked child or an open decision on the current milestone is At risk, never On track.
+
+None of this is a reason to message a child or to wait on one. If the Linear tools are unavailable, say so once in the report and continue the run.
+
 ## Guardrails
 
 - Without `--automerge`, stop at draft PRs for human review. With it, the selected merge actor follows the verified procedure above; required human reviews still apply. Never mark issues done on a child's claim alone.
 - One issue per child; a child that discovers extra work reports it for triage instead of expanding scope.
 - No mid-task coordination. The orchestrator never grants slots, permissions, or approvals to a running child, and a child never waits on the orchestrator or another child. Everything a child needs is in its brief.
 - No silent loops and no silent workarounds. A stalled issue or a sandbox denial goes to the user with options and a recommendation, never to another round of messages.
-- Keep Linear mutations minimal and within `$linear-claim-work` rules. Add only the bounded prerequisite repairs justified above; do not otherwise restructure the epic.
+- Keep Linear mutations minimal and within `$linear-claim-work` and `$linear-reporting` rules. Add only the bounded prerequisite repairs justified above; do not otherwise restructure the epic.
 - Leave nothing dangling: at the end, every created thread is archived or reported, and any worktree the app does not clean up itself is reported.
 
 ## Report
@@ -265,6 +278,7 @@ At meaningful completions or blocker changes, and at the end, return: the epic, 
 ## Composition
 
 - `$linear-claim-work` owns the claim, duplicate, and ownership-conflict gates per issue.
+- `$linear-reporting` owns how Linear is organised and written: issue fields and labels, the workpad comment, decision requests, and project status updates.
 - `$ultragoal` may wrap the whole orchestration when the user wants it to survive interruptions; the goal's verifier is the backlog state plus verified draft PRs or, with `--automerge`, verified merges into `main`, and this skill defines the loop.
 - `$adversarial-review` may gate an individual child's PR when the user requests it; the child runs it inside its own thread against its own PR and closes the findings before reporting. The orchestrator never runs it on a child's behalf.
 - `$test-audit` owns the testing policy; the Worker Testing Guidance block is its condensed form and the completion audit applies it to each PR.

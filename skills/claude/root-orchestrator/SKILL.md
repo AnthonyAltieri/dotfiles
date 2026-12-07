@@ -111,6 +111,16 @@ Use `SendMessage` only to give an orchestrator a fact it cannot see from its own
 
 Write one short message with the evidence and the source (PR link, commit, run directory). Never ask an orchestrator for status, never relay the user's answers or approvals, and never tell it what to dispatch. It verifies the fact and decides itself.
 
+## Initiative Updates
+
+The table says how the sessions are doing. The user reads how the work is doing in Linear, and the widest view there is the initiative. `$linear-reporting` owns how an initiative update is written; read it before the first one. Post an update for each initiative that owns a project a fleet orchestrator is working on:
+
+- when the user asks for one;
+- when a Monitor event arrives and either a project's health changed since the initiative's last update or that update is more than a day old;
+- with the final table, when the fleet is done.
+
+Find each orchestrator's project from the epic in its `run.json`, then build the update from the projects' latest status updates in Linear. Do not read session transcripts for it, and do not post on a timer: a quiet fleet posts nothing. When an orchestrator's project has had no update for more than a day while its workers ran, say so in the initiative update with the date of the last one. If the Linear tools are unavailable, say so once and skip the update.
+
 ## Guardrails
 
 - Read-only on every other session's files.
