@@ -190,6 +190,7 @@ Put the complete implementation contract inside each worker's brief file. The br
 - required verification and repository instructions, including any review the worker must run on its own PR (for example `$adversarial-review` when the user requested it); the worker spawns, reads, and closes those reviews itself;
 - owned paths and APIs, and any repository-declared exclusive resource the issue must not use (the orchestrator has already scheduled around it);
 - the Worker Autonomy block below, verbatim;
+- the Linear workpad block from `~/.claude/skills/linear-reporting/worker-block.md`, verbatim, followed by one line giving this session's name as the run name, in every initial and resume brief;
 - the Worker Testing block below, verbatim, in every initial and resume brief;
 - branch name `codex/<issue-key>-<slug>` and the base branch for the PR;
 - the Merge Procedure below; the worker finishes only after verified merge into the base branch and the issue update;
@@ -319,6 +320,18 @@ When an issue stalls:
 
 Reading events to judge progress is not a status ping, and these questions to the user are not approval gates: they are the two places the orchestrator asks for direction, because the alternative is an unbounded loop or a silent workaround the user did not sign up for.
 
+## Linear Reporting
+
+The user follows the run in Linear the way a product manager would, without opening this session. `$linear-reporting` owns how issues are organised and how every comment and update is written. Read it once at run start, with the two writing skills it names. This run's duties:
+
+- **At planning:** for every issue the run owns, fill empty fields only: milestone, type label, priority, and a blocked-by relation for any dependency that exists only in prose. Name an issue with no project, or a project with no milestones, in the first report; do not move or rewrite it.
+- **Workpads:** each worker keeps the one workpad comment on its issue, as the block in its brief says. At completion, read the workpad as part of verifying that Linear reflects reality. If the final report carries a `Workpad` section because the worker could not reach Linear, post or update the comment yourself.
+- **Discovered work:** search Linear for each item a final report lists as newly discovered. File the ones that are real and not duplicates as new issues in the same project: unassigned, in the team's backlog status, related to the issue that found them, with the `Found during work` label (`Follow-up` for a review or post-merge finding). Filing is not dispatching; the run's backlog is still what the user requested.
+- **Decisions:** when a `need` you record concerns an issue, also post the decision request on that issue and label it, as `$linear-reporting` describes. When the user answers in this session, record the answer in that comment's thread and remove the label. This session stays the only place the user answers.
+- **Project updates:** at each Report trigger, decide whether the project is due an update under `$linear-reporting` (its health changed, a milestone completed, a decision opened, the run ended, or a day passed since the last one) and post it before the chat report. Take the health from its rules: a stalled, failed, or blocked worker or an open decision on the current milestone is At risk, never On track.
+
+None of this is a reason to message a worker or to wait on one. If the Linear tools are unavailable, say so once in the report and continue the run.
+
 ## Guardrails
 
 - One issue per thread, one thread per worktree, one run directory per issue. Never reuse a worker thread for another issue.
@@ -326,7 +339,7 @@ Reading events to judge progress is not a status ping, and these questions to th
 - No silent loops and no silent workarounds. A stalled issue or a sandbox denial goes to the user with options and a recommendation, never to another round of resumes.
 - Never pass `--dangerously-bypass-approvals-and-sandbox`, `danger-full-access`, or extra writable roots to a worker. The helper's approval triple is the only sandbox configuration workers run with.
 - Workers merge only through the Merge Procedure; required human reviews still apply. Workers never add tests. Never mark issues done on a worker's claim alone.
-- Keep Linear mutations within `$linear-claim-work`; do not restructure the epic.
+- Keep Linear mutations within `$linear-claim-work` and `$linear-reporting`; do not restructure the epic.
 - Leave nothing dangling: every turn is complete or stopped, every thread is archived or reported with its run directory, and every worktree with unpushed changes is identified.
 
 ## Report
@@ -348,5 +361,6 @@ At meaningful completions or blocker changes, and at the end, also return the ep
 ## Composition
 
 - `$linear-claim-work` owns claim, duplicate, and ownership-conflict gates.
+- `$linear-reporting` owns how Linear is organised and written: issue fields and labels, the workpad comment, decision requests, and project status updates.
 - `$adversarial-review` may gate an individual worker's PR when requested; the worker runs it inside its own thread against its own PR and closes the findings before reporting. The orchestrator never runs it on a worker's behalf.
 - The Worker Testing block replaces `$test-audit` for this run: workers add no tests and verify manually.

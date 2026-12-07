@@ -17,7 +17,7 @@ Use the connected Linear MCP tools (the `linear` server declared by `dotfiles.ag
 - Interpret “owner” as issue assignee unless the user clearly means a project lead or another Linear field.
 - Resolve one team and one project disposition before writing. A project disposition is either one named project or explicit/observed no project.
 - Treat “claim” as assignment. Change status only when the request also clearly says to start or immediately implement the work.
-- Leave labels, priority, cycle, estimate, due date, comments, and other fields unchanged unless the user requests them or a repository instruction requires them.
+- Leave labels, priority, cycle, estimate, due date, comments, and other fields unchanged unless the user requests them, a repository instruction requires them, or `$linear-reporting` applies to the work.
 
 ## Workflow
 
@@ -98,6 +98,8 @@ Use one consolidated prompt such as:
 ## New issue content
 
 Create an outcome-oriented title and a concise description containing the user's context, scope, constraints, acceptance criteria, verification requirements, and relevant source links. Do not fabricate missing product decisions.
+
+When `$linear-reporting` is available, lay the issue out as it describes: a short plain-language summary and "Done when" list for the reader, with the implementation detail in a collapsed agent-notes section.
 
 Keep agent-control instructions such as goal activation, subagent usage, browser choice, or review mechanics out of the product ticket unless they are genuinely part of the team's deliverable. Keep them in the downstream brief.
 
