@@ -1,6 +1,6 @@
 ---
 name: gh-pr-description
-description: Write or rewrite a GitHub PR title and description. Use when drafting a PR body, directly or from gh-manage-pr / gh-pr-body. Obeys the repo's PR template and PR-lint CI exactly, explains each change as a Before and After pseudocode pair that a reader outside the codebase can follow, and writes the prose in the plain voice of the bro and technical-writing skills. Does not create, push, or edit PRs itself.
+description: Write or rewrite a GitHub PR title and description. Use when drafting a PR body, directly or from gh-manage-pr / gh-pr-body. Obeys the repo's PR template and PR-lint CI exactly, explains every change as a Before and After pair that a reader outside the codebase can follow, keeps prose and bullets short, and runs the technical-writing and unslop passes on every body. Does not create, push, or edit PRs itself.
 ---
 
 # Write a PR description
@@ -10,7 +10,7 @@ after one read, what the branch changes and why. They should not need the
 diff for that. The diff is for checking the work, not for finding out what
 the work is.
 
-Two rules sit above everything else:
+Four rules sit above everything else:
 
 - **The repo's PR contract wins.** If the repo has a PR template or a PR-lint
   job, the description passes every rule it enforces, exactly as configured.
@@ -18,11 +18,16 @@ Two rules sit above everything else:
   not add a heading the template lacks or drop one it requires. Only an
   explicit request from the user changes this, and then the report says what
   was deviated from.
-- **Plain voice.** Write the way the `bro`, `technical-writing`, and `unslop`
-  skills say to: short sentences, everyday words, one thought per sentence,
-  one human talking to another. Section 5 puts the rules that matter for a PR
-  in one list. Those skills are user-invoked, so do not call them while
-  drafting. Apply their rules yourself.
+- **Every point gets a Before and After pair.** No exceptions. Section 3
+  defines the pair. A body whose **What changed** lacks one is not done.
+- **Keep prose and bullets short.** If the body loses no fact without a
+  sentence or bullet, delete it.
+- **Run the writing passes on every body.** Before the first draft, read
+  `technical-writing/SKILL.md` and `unslop/SKILL.md`. They are deployed
+  beside this skill (`~/.claude/skills/` or `~/.codex/skills/`). Neither can
+  be invoked as a skill, so read the files. Then run both passes on the
+  finished draft, as Section 7 describes. A small edit to an existing body
+  gets the passes too.
 
 ## 1. Find the repo's rules
 
@@ -64,8 +69,8 @@ gives you:
   branch in numbers where numbers exist (lines removed, calls collapsed,
   requests saved, ms cut). Link the ticket. The body still has to stand alone
   if the ticket link dies.
-- **What changed.** One `###` subsection per point, each written as a Before
-  and After pair. Section 3 defines a point and the shape of the pair. Order
+- **What changed.** One `###` subsection per point, each with a Before and
+  After pair. Section 3 defines a point and the shape of the pair. Order
   the points by how much a reviewer needs them, not by commit order or file
   order.
 - **How to verify.** Numbered steps a reviewer follows to reach the changed
@@ -112,9 +117,9 @@ After:
 
 Rules for the bullets and the pseudocode:
 
-- Two or three bullets above the blocks. Each bullet is one plain sentence.
-  The first says what changed, the second why. Add a third only when the
-  reader would wonder what stayed the same.
+- Two bullets above the blocks. Each bullet is one plain sentence of about
+  15 words or fewer. The first says what changed, the second why. Add a
+  third only when the reader would wonder what stayed the same.
 - Show the shape, not the code. Keep the branch, the ordering, the call, or
   the field that changed. Strip logging, error handling, imports, and types
   that do not affect the point.
@@ -142,8 +147,13 @@ Pick the form that shows the point fastest:
 | a rename or move | a two-column table, or paired lines |
 | a query or call chain | a one-line comment diagram: `a -> b -> c` |
 
-If a point truly has no shape (a copy fix, a bumped constant), write the
-bullets and skip the blocks. Do not force a snippet.
+Every point gets the pair, even one with no control flow. For a copy fix
+or a bumped constant, one block with a line for each side is enough:
+
+```text
+Before: retry limit = 5
+After:  retry limit = 3
+```
 
 ## 4. Write for someone outside the codebase
 
@@ -166,8 +176,8 @@ or its history. Write for that person.
   "makes the query much faster".
 - **Describe the branch as it is now.** Never the process of writing it, and
   never a claim left over from an earlier body.
-- **Keep it short.** Most bodies fit in 200 to 400 words of prose plus the
-  blocks. Past that, cut before you add.
+- **Keep it short.** Aim for under 200 words of prose outside the blocks,
+  and never go over 300. Cut before you add.
 
 A test before you finish: cover the code blocks and read the prose alone. If
 a competent stranger could not say what changed and why, rewrite the prose.
@@ -205,7 +215,25 @@ every claim", not "Claim changes" or "Phase 1". When the PR lint defines
 title grammar (conventional type, scope, ticket key), that grammar wins. Fit
 the sentence inside it.
 
-## 7. Verify the result
+## 7. Run the writing passes
+
+Run these passes on the finished title and body, in this order, before the
+calling workflow applies the draft. Edit the draft in place. Do not paste
+the findings into the PR.
+
+1. **technical-writing.** Apply every layer except Diátaxis, as that skill
+   says for PR descriptions.
+2. **unslop.** Scan the title, the `###` headings, and the prose for every
+   numbered pattern in that skill, and rewrite each hit. Leave the repo
+   template's headings and the pseudocode inside the blocks alone.
+3. **Brevity.** Read the body once more. Delete every sentence, bullet, and
+   clause that repeats another or that the reviewer does not need. Do not
+   shorten what remains into fragments. Unslop rule 33 forbids that.
+
+Then check that every point under **What changed** still has its Before and
+After pair.
+
+## 8. Verify the result
 
 After the calling workflow applies the body, read it back from GitHub. If a
 PR lint job posts a verdict (a check or a sticky comment), confirm it re-ran
@@ -218,8 +246,8 @@ If the user asked for a deviation from the lint contract, say what it was.
 ### Claims now record who owns them
 
 - Every claim now carries the worker that made it, and `claim` returns whether it won.
-- Before, a claim only said an issue was taken, so two workers could pick up the same issue and neither would know.
-- Existing claims are untouched. They stay owned by nobody until they expire.
+- Before, two workers could claim the same issue and neither would know.
+- Existing claims stay owned by nobody until they expire.
 
 Before:
 
