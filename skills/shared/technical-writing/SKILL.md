@@ -51,7 +51,9 @@ Don't mix modes: no reference tables inside a tutorial, no tutorial hand-holding
 ## Write sentences to the reader (Google developer style)
 
 - Talk to the reader as "you", in the present tense. "Will" only for things that genuinely happen later.
-- Say who does what: "the compiler checks", not "is checked". Passive is fine only when the actor is unknown or beside the point.
+- Say who does what: "the compiler checks", not "is checked". A passive step hides who acts, so the reader cannot tell whether to do it or wait for the system. "The service is queried, and an acknowledgment is sent" becomes "Send a query to the service. The service sends an acknowledgment." Adding "by the server" to the passive names the actor but reads worse than the active sentence.
+- Passive is fine when the actor is unknown or beside the point ("The database was purged in January"), or when the active sentence would blame the reader: "Over 50 conflicts were found", not "You created over 50 conflicts". Past tense is not passive: "the job failed" is active.
+- Uncover hidden verbs. A verb turned into a noun needs a second, weaker verb to carry it. Look for nouns that end in "-tion", "-ment", or "-ance", for "the ... of", and for "make", "take", "give", "have", "perform", or "conduct" in front of a noun. "We conduct an analysis of the data" becomes "We analyze the data". "Causes the triggering of" becomes "triggers".
 - Write instructions as commands: "Click Submit." State facts plainly. Never "should be done".
 - Put the condition before the instruction: "To delete the document, click Delete."
 - Put the common case first. Exceptions after.
@@ -59,13 +61,15 @@ Don't mix modes: no reference tables inside a tutorial, no tutorial hand-holding
 - Don't pre-announce ("we will soon support...") and don't start consecutive sentences with the same phrase.
 - Link with words that say where the link goes: the page title or a short description. Never "click here". Prefer a sentence of context on the page over a link off it.
 - Headings carry the point, not just the topic ("Pick the mode first", not "Modes"). Sentence case. A task heading is a bare verb phrase ("Create an instance"). A concept heading is a noun phrase. One h1 per page, no skipped levels.
-- Numbered lists for sequences, bullets for everything else. Introduce a list with a complete sentence. Keep items parallel.
+- Prefer bullets to paragraphs. When text carries two or more separate facts, steps, options, or changes, write a list with one item each. Keep a paragraph only for one line of reasoning where each sentence depends on the one before.
+- Numbered lists for sequences, bullets for everything else. Introduce a list with a complete sentence. Keep items parallel. When a long sentence carries a series of items, options, or steps, convert the sentence to a list.
 - Code goes in code font. UI elements go in bold. Use serial commas. Drop "etc." and say up front that a list is partial.
 
 ## Make statements load one at a time (STE rules)
 
 - One instruction per sentence. One thought per sentence everywhere else.
 - Split instructions longer than about 20 words and other sentences longer than about 25.
+- Test each clause that starts with "which", "that", "because", "unless", or "until". If the clause extends the main idea, keep it. If the clause starts a new idea, give it its own sentence.
 - Put the warning or condition before the step it guards: "If hot oil touches your skin, injuries can occur."
 - Keep "the" and "a": "Remove backup file" reads two ways. "Remove the backup file" reads one.
 - Give each word one meaning and one job, then keep it. If "check" means inspect, don't also use it for restrain.
@@ -78,6 +82,7 @@ Don't mix modes: no reference tables inside a tutorial, no tutorial hand-holding
 - Keep words like "only" and "not" next to the word they change: "only fails on growth" and "fails only on growth" say different things.
 - Break up long noun strings: "the proto import budget check script" becomes "the script that checks the proto-import budget".
 - Make every "it", "they", and "this" point at one obvious thing. Repeat the noun when in doubt. Never use "this" or "which" to point at a whole clause.
+- Use "that" with no comma for a clause the sentence needs, and "which" after a comma for a clause the sentence can lose. "Run the tests that touch the parser" selects some tests. "Run the tests, which touch the parser" describes all of them.
 - Don't drop verbs: "Phase 1 moves the converters and Phase 2 the runtime" leaves Phase 2 without one. Give it one.
 - Keep the small words that show structure, such as "that" in "Ensure that the switch is off". Never trade clarity for word count.
 - Repeat the article in a series when it prevents a misread: "the client and the host", not "the client and host", when they are two things.
@@ -90,7 +95,7 @@ Don't mix modes: no reference tables inside a tutorial, no tutorial hand-holding
 
 ## Voice and repo specifics
 
-- Apply the **unslop** skill to every doc this skill touches. That skill owns the slop-pattern catalog: AI vocabulary, filler, hedging, formatting tells.
+- Apply the **unslop** skill to every doc this skill touches. That skill owns the slop-pattern catalog: AI vocabulary, filler, hedging, formatting tells, personified software, leftover placeholders.
 - PR descriptions and commit messages are writing too. Every layer except Diátaxis applies to them. A PR body is a briefing that a reviewer can read in under a minute. Do not paste swarm logs, SHA lists, or metric tables. Link them.
 - Product UI strings are not documentation. Use your product's copy guidelines for those.
 - Indent code snippets with tabs. Write real paths. Make every count or tree claim true at the commit that lands it, and include the command that regenerates it.

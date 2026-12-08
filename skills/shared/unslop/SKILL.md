@@ -16,12 +16,13 @@ Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 
 3. **Superficial -ing phrases.** "highlighting...", "ensuring...", "reflecting...", "showcasing...", "fostering...". Delete or expand with real sources.
 5. **Vague attributions.** "Experts believe", "Industry reports suggest", "Some critics argue". Name the source or delete.
+34. **Inflated significance.** "plays a key role", "marks a turning point", "sets the stage for", "reflects a broader shift". The sentence claims that the thing matters and never says what it does. "This refactor sets the stage for future scalability" becomes "After this refactor, a new provider needs one file." State the effect or cut the sentence.
 
 ### Language
 
-7. **AI vocabulary.** Additionally, crucial, delve, enduring, enhance, fostering, garner, interplay, intricate, landscape (abstract), pivotal, showcase, tapestry (abstract), testament, underscore, vibrant. Replace with plain words.
-8. **Fancy ways to say "is".** "serves as", "stands as", "boasts", "features". Say "is" or "has".
-9. **"Not just X, but Y."** State the point directly instead.
+7. **AI vocabulary.** Additionally, crucial, delve, enduring, enhance, fostering, garner, interplay, intricate, landscape (abstract), pivotal, showcase, tapestry (abstract), testament, underscore, vibrant. Promotional words belong here too: groundbreaking, profound, renowned, rich (abstract), "a diverse array of", "commitment to", "valuable insights". Replace with plain words.
+8. **Fancy ways to say "is".** "serves as", "stands as", "refers to", "boasts", "features". Say "is" or "has".
+9. **"Not just X, but Y."** The same tell appears as "It's not X, it's Y", "Y rather than X", and "no X, no Y, just Z" when nobody claimed X. "This isn't a rewrite, it's a targeted fix" becomes "This changes one function." State the point directly instead. Keep the contrast only when the reader is likely to believe X.
 10. **Rule of three.** Don't force ideas into groups of three. Use the natural number.
 11. **Synonym cycling.** Protagonist, main character, central figure, hero all in one paragraph. Pick one, repeat it.
 12. **False ranges.** "from X to Y" where X and Y aren't on a meaningful scale. List topics directly.
@@ -31,21 +32,23 @@ Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 13. **Em dash overuse.** Avoid em dashes entirely. Use periods or commas only (no parentheses, no en dashes, no hyphen-as-dash substitutes). If a thought needs separation, end the sentence or use a comma.
 14. **Colon overuse.** Colons are fine before a list or example, not as mid-sentence connectors. "If you're coming from traditional automation: instead of registering event handlers, you describe conditions" adds nothing with the colon. Rewrite to let the point stand on its own without comparison framing. "Describing when the scheduler should fire works best as plain English." Same meaning, no crutch punctuation.
 15. **Boldface overuse.** Don't bold every proper noun or acronym.
-16. **Inline-header lists.** The tell is a bold label and colon that restates the line: "**Performance:** Performance improved...". Convert those to prose. A bold lead-in that ends in a period, names the item, and is followed by genuinely new detail ("**Schema in TypeScript.** Tables live in one file.") is fine, not a tell.
+16. **Inline-header lists.** The tell is a bold label and colon that restates the line: "**Performance:** Performance improved...". Drop the label, or change it so it adds information that the line does not already give. A bold lead-in that ends in a period, names the item, and is followed by genuinely new detail ("**Schema in TypeScript.** Tables live in one file.") is fine, not a tell.
 17. **Title case headings.** Use sentence case.
 18. **Decorative emojis.** Remove from headings and bullets.
 19. **Curly quotes.** Use straight quotes.
 
 ### Communication artifacts
 
-20. **Chatbot phrases.** "I hope this helps!", "Let me know if...", "Of course!", "Certainly!", "Found the smoking gun!" Remove.
+20. **Chatbot phrases.** "I hope this helps!", "Let me know if...", "Of course!", "Certainly!", "Would you like me to...", "Found the smoking gun!" Remove. Also remove talk about the writer as a model: "As an AI language model", "as of my last update".
 22. **Sycophantic tone.** "Great question! You're absolutely right!" Respond directly.
+35. **Leftover scaffolding.** Unfilled placeholders ("[Your Name]", "2026-XX-XX", "INSERT_URL_HERE", `https://example.com/source1`), chatbot residue in links and citations (`utm_source=chatgpt.com`, "contentReference[oaicite:1]"), and Markdown pasted where the destination does not render it. Fill each placeholder with the real value or delete the line. Strip the residue and use the markup of the destination.
+36. **Canned assurance.** "Carefully reviewed", "ensures compliance with the style guide", "preserves existing behavior", "addresses reviewer feedback". These claim care and name no check. "Ensured backward compatibility" becomes "`v1` clients still pass `test_legacy_auth`." Name the check and its result, or the comment and the change that answers it.
 
 ### Filler
 
-23. **Filler phrases.** "In order to" becomes "To". "Due to the fact that" becomes "Because". Delete "It is important to note that".
-24. **Excessive hedging.** "could potentially possibly be argued that it might" becomes "may".
-25. **Generic conclusions.** "The future looks bright." State specific plans or facts.
+23. **Filler phrases.** "In order to" becomes "To". "Due to the fact that" becomes "Because". "Is able to" becomes "can". "At this point in time" becomes "now". Delete "It is important to note that".
+24. **Excessive hedging.** "could potentially possibly be argued that it might" becomes "may". Cut disclaimers about what the writer could not find: "While specific details are limited", "based on available information". Say what you checked and what is unknown.
+25. **Generic conclusions.** "The future looks bright." State specific plans or facts. Cut closers that restate the text above ("In summary", "Overall") and the "Despite these challenges..." paragraph that ends on vague optimism.
 
 ### Jargon
 
@@ -58,5 +61,5 @@ Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 29. **Active voice.** Prefer it. Catch "is/are/was/were + past participle" and name the actor: "queries are validated" becomes "the compiler validates queries", "the file is parsed by the loader" becomes "the loader parses the file". Passive is fine only when the actor is unknown or genuinely doesn't matter.
 30. **Cut adverbs, or use a stronger verb.** "runs quickly" becomes "is fast" or the number, and "significantly improves" becomes the measured delta. An adverb propping up a weak verb means the verb is wrong.
 31. **Prefer the plain word.** "utilize" and "leverage" become "use", "facilitate" becomes "help", "numerous" becomes "many", "in the event that" becomes "if". The fancier synonym is rarely clearer.
-32. **Mannered prose.** Metaphor or flourish where a literal phrase exists: aphorisms ("wire it or delete it"), rhetorical fragments for effect, personified code ("the plan holds it"), figurative verbs ("rides along", "stands on"), stock framing phrases. "A dial worth turning" becomes "a parameter worth varying". Say what you mean. Rule 26 covers the metaphor nouns.
+32. **Mannered prose.** Metaphor or flourish where a literal phrase exists: aphorisms ("wire it or delete it"), rhetorical fragments for effect, personified code ("the plan holds it"), figurative verbs ("rides along", "stands on"), stock framing phrases. "A dial worth turning" becomes "a parameter worth varying". Software does not see, know, want, or tell: "the PC sees a new device" becomes "the PC detects a new device", and "the config tells the parser where to split" becomes "the config specifies where the parser splits". Say what you mean. Rule 26 covers the metaphor nouns.
 33. **Over-compression.** Dropped articles, verbless fragments, symbol-speak, and abbreviations that make the reader decode instead of read. "Parser rejects bad date → exit 2, no write" becomes "The parser rejects a bad date, exits with code 2, and writes nothing." Write whole sentences with their articles and verbs, and spell out arrows and abbreviations.
