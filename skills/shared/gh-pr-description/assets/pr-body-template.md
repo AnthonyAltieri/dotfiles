@@ -1,6 +1,6 @@
 ## Why
 
-<!-- The problem in 1–3 sentences, then the effect in numbers. Link the ticket.
+<!-- One to three bullets: the problem, then the effect in numbers. Link the ticket.
      The body must still make sense if the link dies. -->
 
 ## What changed

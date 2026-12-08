@@ -65,7 +65,7 @@ Use the repo template's headings when they exist. Otherwise start from
 four things, in this order, placed under whichever headings the template
 gives you:
 
-- **Why.** The problem in one to three sentences, then the effect of the
+- **Why.** One to three bullets: the problem, then the effect of the
   branch in numbers where numbers exist (lines removed, calls collapsed,
   requests saved, ms cut). Link the ticket. The body still has to stand alone
   if the ticket link dies.
