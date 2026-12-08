@@ -1,6 +1,6 @@
 ---
 name: gh-manage-pr
-description: Use when a user asks to create or update a GitHub pull request or attach an image or video to a PR body; detect existing PR context, generate a dense structured description, and apply it with gh, uploading media through gh's built-in --attach flag.
+description: Use when a user asks to create or update a GitHub pull request or attach an image or video to a PR body; detect existing PR context, generate a short structured description, and apply it with gh, uploading media through gh's built-in --attach flag.
 metadata:
   short-description: Create, update, or attach media to a GitHub PR
 ---
@@ -29,11 +29,11 @@ Create or update a pull request with the GitHub CLI (`gh`). Images and videos go
    - For large diffs, read `git diff <base>...HEAD --dirstat=files,0` and the diffstat first to see which subsystems changed, then pull hunks only for the sections that need snippets.
 3. Draft the description per the `gh-pr-description` skill: discover the
    repo's PR template and PR-lint rules first (headings, title grammar,
-   labels, size ceilings), then write a Why-first body against them in the
-   plain `bro` voice, explaining each point as a Before and After pseudocode
-   pair. The repo contract wins over any default template, and unless the
-   user explicitly asks otherwise the PR must pass every local PR lint rule
-   as configured.
+   labels, size ceilings), then write a short Why-first body against them,
+   with a Before and After pair for every point. Run that skill's
+   technical-writing and unslop passes before applying the draft. The repo
+   contract wins over any default template, and unless the user explicitly
+   asks otherwise the PR must pass every local PR lint rule as configured.
 4. Apply the PR update, adding `--attach` flags on the same command when media is requested (step 5).
    - Create: `gh pr create --draft --title "<title>" --body-file <tmpfile>`
    - Update: `gh pr edit <pr> --title "<title>" --body-file <tmpfile>`

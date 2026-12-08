@@ -208,6 +208,7 @@ Every worker brief carries this block verbatim. It is what keeps the worker from
 Autonomy contract (non-negotiable):
 - You work alone in your own worktree. Nobody will answer a question mid-task: do not ask the orchestrator, do not wait for a reply, do not pause for approval that this brief already grants.
 - Make routine judgment calls yourself and record each one in the PR description. Stop and report `blocked` only when every plausible assumption would be unsafe or would make the work useless.
+- Write the PR title and body with the `gh-pr-description` skill: a short body, a Before and After pair for every point under What changed, and that skill's technical-writing and unslop passes before you apply it.
 - Sandbox escalations are decided by the automatic approval reviewer. If it denies an action, do not work around it or retry it: finish the work the denial does not affect, then report `blocked` with the denied command and the reviewer's reason.
 - Do not coordinate with other workers. Do not look for, wait on, or message other threads or branches.
 - Edit files outside your owned paths only when the acceptance criteria require it, keep the edit minimal, and list every such file in your final report.

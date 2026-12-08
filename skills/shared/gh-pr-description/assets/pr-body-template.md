@@ -9,11 +9,11 @@
 
 ### <the effect, as a short sentence>
 
-<!-- Two or three bullets, one plain sentence each: what changed, why, and
-     what stays the same if the reader would wonder. Then Before and After.
-     Ten lines per block or fewer. Real names from the codebase. Same
-     structure in both blocks so the difference jumps out. Repeat this ###
-     block once per point. -->
+<!-- Two bullets, one short plain sentence each: what changed, then why.
+     Add a third for what stays the same only if the reader would wonder.
+     Then Before and After, required for every point. Ten lines per block
+     or fewer. Real names from the codebase. Same structure in both blocks
+     so the difference jumps out. Repeat this ### block once per point. -->
 
 - <what a reader sees differently now>
 - <why that is better, or what broke before>
