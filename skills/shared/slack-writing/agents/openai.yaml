@@ -1,0 +1,4 @@
+interface:
+  display_name: "slack-writing"
+  short_description: "Write short, plain Slack messages and draft before sending"
+  default_prompt: "Use $slack-writing to draft this Slack message in my plain, brief style."

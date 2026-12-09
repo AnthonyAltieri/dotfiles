@@ -43,7 +43,7 @@ let
 
   # Gating axes orthogonal to audience: these names deploy only for the
   # matching role or platform, wherever they live in the skills tree.
-  workOnlySkillNames = [ "observe" ];
+  workOnlySkillNames = [ "observe" "slack-writing" ];
   darwinOnlySkillNames = [ "atlas" ];
 
   skillEnabled = skillName:
