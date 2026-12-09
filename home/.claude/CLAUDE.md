@@ -29,6 +29,7 @@ These steps apply to implementation work that ends in a PR. Skip them for questi
 
 - **Simplicity first**: make every change as simple as possible; minimize impact and code surface area.
 - **Root causes**: fix the root cause; no temporary fixes.
+- **Ask which fix when the options differ in kind**: when a root cause has fixes that differ materially in time and quality, such as a quick local patch versus a longer change that is better for the architecture, ask me which I want for that root cause before implementing. Show the root cause with a concrete example of how it fails. For each option, say what it would change, roughly how long it takes, and what it leaves behind. Every option must still fix the root cause. When the options differ only in small ways, pick the better one without asking. When nobody can answer mid-task, as in an orchestrated worker, take the option that fits the ticket's scope and record the other in the PR description.
 - **Proportional hardening**: defend against the ticket's threat model, not every imaginable one. Root-causing a bug is mandatory; adopting a stronger threat model mid-ticket is a scope change that needs a decision.
 - **Run it yourself**: when a permission check blocks an in-scope command, ask one yes/no question naming the exact command (for example "Run `./scripts/cli.py stack up`? (y/n)") and run it yourself on yes. Do not paste `!` commands for me to run unless the command needs my interactive input, such as a login.
 
