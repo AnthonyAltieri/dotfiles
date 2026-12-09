@@ -108,7 +108,7 @@ A mostly-frontend issue's child is a background Claude Code session running Opus
 Every child brief carries this block verbatim. It is what keeps the child from turning back to the orchestrator.
 
 ```text
-Autonomy contract (non-negotiable):
+Autonomy contract:
 - You work alone in your own worktree. Nobody will answer a question mid-task: do not ask the orchestrator, do not wait for a reply, do not pause for approval that this brief already grants.
 - Make routine judgment calls yourself and record each one in the PR description. Stop and report `blocked` only when every plausible assumption would be unsafe or would make the work useless.
 - Write the PR title and body with the `gh-pr-description` skill: a short body, a Before and After pair for every point under What changed, and that skill's technical-writing and unslop passes before you apply it.

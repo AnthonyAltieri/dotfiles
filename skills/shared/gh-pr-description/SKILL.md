@@ -117,8 +117,8 @@ After:
 
 Rules for the bullets and the pseudocode:
 
-- Two bullets above the blocks. Each bullet is one plain sentence of about
-  15 words or fewer. The first says what changed, the second why. Add a
+- Two bullets above the blocks, each one short plain sentence. The first
+  says what changed, the second why. Add a
   third only when the reader would wonder what stayed the same.
 - Show the shape, not the code. Keep the branch, the ordering, the call, or
   the field that changed. Strip logging, error handling, imports, and types
@@ -176,8 +176,8 @@ or its history. Write for that person.
   "makes the query much faster".
 - **Describe the branch as it is now.** Never the process of writing it, and
   never a claim left over from an earlier body.
-- **Keep it short.** Aim for under 200 words of prose outside the blocks,
-  and never go over 300. Cut before you add.
+- **Keep it short.** A reviewer should read the prose outside the blocks in
+  under a minute. Cut before you add.
 
 A test before you finish: cover the code blocks and read the prose alone. If
 a competent stranger could not say what changed and why, rewrite the prose.
@@ -189,7 +189,7 @@ not tell what moved, fix the blocks.
 Apply these on every sentence. They are the `bro`, `technical-writing`, and
 `unslop` rules that matter most in a PR.
 
-- Short sentences with a verb. Split any sentence over about 20 words.
+- Short sentences with a verb. Split a sentence the reader has to reread.
 - One thought per sentence.
 - Everyday words. "Use", not "utilize". "Do", not "perform". No "leverage",
   "robust", "seamless", "comprehensive", "enhance".

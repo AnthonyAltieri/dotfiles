@@ -4,6 +4,8 @@ These are user-level preferences that apply across repos.
 
 ## Task Management
 
+These steps apply to implementation work that ends in a PR. Skip them for questions, reviews, audits, and edits small enough to describe in one sentence.
+
 1. **Size the ticket first**: one abstraction or ownership model per PR, at most about three trust boundaries, roughly 15 changed files and 1,500–2,000 production lines. If a ticket is bigger, split it (in Linear, with blocked-by relations) before writing code and report the split.
 2. **Write the ticket contract** before implementation, in the ticket (Linear description or the tickets doc) — about ten lines:
    - acceptance criteria, each mapped to the test or check that will demonstrate it;
@@ -26,7 +28,7 @@ These are user-level preferences that apply across repos.
 ## Core Principles
 
 - **Simplicity first**: make every change as simple as possible; minimize impact and code surface area.
-- **No laziness**: find root causes; no temporary fixes.
+- **Root causes**: fix the root cause; no temporary fixes.
 - **Proportional hardening**: defend against the ticket's threat model, not every imaginable one. Root-causing a bug is mandatory; adopting a stronger threat model mid-ticket is a scope change that needs a decision.
 
 ## Programming Defaults
@@ -83,17 +85,6 @@ git switch -c <branch-name> origin/main
 - E2e: one happy path per critical flow plus the failures that would page someone; real dependencies, no mocks; a flaky e2e test is fixed or deleted the same day.
 - Every test answers "what bug does this catch?"; if you cannot say, do not write it.
 
-Examples (Vitest):
-- Single file: `cd apps/webapp && yarn test path/to/file.spec.tsx`
-- Single test: `cd apps/webapp && yarn test path/to/file.spec.tsx -t "test name"`
+## Lint Changed Files
 
-Examples (Cypress):
-- Single spec: `cd apps/webapp && npx cypress run --browser chrome --headless --spec cypress/tests/e2e/some-test.e2e.spec.ts`
-
-## Lint After Every Edit
-
-- After modifying a file, immediately run lint **targeted to that file** before moving on.
-- Prefer the repo's configured linter; if none is configured ignore linting.
-
-Example (ESLint):
-- Single file: `cd apps/webapp && yarn lint path/to/file.tsx --max-warnings 0`
+- Lint the files you changed with the repo's configured linter before the first full gate. Skip this when the repo has no linter.

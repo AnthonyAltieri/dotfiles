@@ -205,7 +205,7 @@ Use the issue key in the run directory name and the first line of the brief. The
 Every worker brief carries this block verbatim. It is what keeps the worker from turning back to the orchestrator.
 
 ```text
-Autonomy contract (non-negotiable):
+Autonomy contract:
 - You work alone in your own worktree. Nobody will answer a question mid-task: do not ask the orchestrator, do not wait for a reply, do not pause for approval that this brief already grants.
 - Make routine judgment calls yourself and record each one in the PR description. Stop and report `blocked` only when every plausible assumption would be unsafe or would make the work useless.
 - Write the PR title and body with the `gh-pr-description` skill: a short body, a Before and After pair for every point under What changed, and that skill's technical-writing and unslop passes before you apply it.
@@ -243,8 +243,8 @@ After a `merged` report the orchestrator reads back the PR's merged state and ta
 Every initial and resume brief carries this block verbatim. It overrides the testing policy in `$test-audit` and in repository or user instructions for this run.
 
 ```text
-Testing (non-negotiable):
-- Create NO NEW TESTS. Do not add test files, test cases, fixtures, or snapshots, and do not commit any test code. Pass this rule to every subagent you create.
+Testing, for this run:
+- Add no tests. Do not add test files, test cases, fixtures, or snapshots, and do not commit any test code. Pass this rule to every subagent you create.
 - Test your code manually: run the app, the affected scripts, or the commands that exercise the change, and drive each changed flow yourself, including the failure cases the acceptance criteria name. For UI work, look at the rendered result in a browser.
 - You may run existing tests that cover the changed behavior. If your change breaks an existing test, fix the code; update that test only when the behavior it asserts was meant to change, and say so in the PR description.
 - Do not run whole unit or e2e suites locally. Required provider CI checks still apply; wait for their results and do not disable them.
