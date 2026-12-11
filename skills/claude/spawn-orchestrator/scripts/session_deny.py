@@ -11,6 +11,10 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
+
+
+MAX_JSON_BYTES = 64 * 1024
 
 
 class SessionRefused(Exception):
@@ -37,19 +41,28 @@ def nonempty_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip()) and "\0" not in value
 
 
+def read_json(stream: BinaryIO) -> object:
+    payload = stream.read(MAX_JSON_BYTES + 1)
+    if len(payload) > MAX_JSON_BYTES:
+        raise ValueError("JSON input exceeds 64 KiB")
+    return json.loads(payload.decode("utf-8"))
+
+
 def active_deny_list() -> DenyList | None:
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     source = config / "dotfiles" / "agent-deny-list.json"
     try:
         try:
+            mode = source.lstat().st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        # Follow a symlink only after establishing that the list entry exists.
+        if stat.S_ISLNK(mode):
             mode = source.stat().st_mode
-        except FileNotFoundError:
-            if not source.is_symlink():
-                return None
-            raise
         if not stat.S_ISREG(mode):
             raise ValueError("expected a regular file")
-        data = json.loads(source.read_text(encoding="utf-8"))
+        with source.open("rb") as stream:
+            data = read_json(stream)
         if not isinstance(data, dict) or data.keys() != {"operator", "folders", "session_names"}:
             raise ValueError("expected operator, folders, and session_names")
         operator = data["operator"]
@@ -68,11 +81,12 @@ def active_deny_list() -> DenyList | None:
             if not folder.is_absolute():
                 raise ValueError("folders must be absolute or start with ~/")
             folders.append(folder.resolve())
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise SessionRefused(f"Cannot use deny list {source}: {exc}") from exc
-    if operator_uid != os.geteuid():
-        return None
-    return DenyList(source, tuple(folders), tuple(data["session_names"]))
+        if operator_uid != os.geteuid():
+            return None
+        return DenyList(source, tuple(folders), tuple(data["session_names"]))
+    except Exception as exc:
+        detail = str(exc) if isinstance(exc, (OSError, ValueError)) else type(exc).__name__
+        raise SessionRefused(f"Cannot use deny list {source}: {detail}") from exc
 
 
 def guard_worker(worktree: Path) -> None:
@@ -94,7 +108,9 @@ def guard_worker(worktree: Path) -> None:
             deny.refuse("Git could not identify the repository for this worktree")
         if deny.blocks(Path(result.stdout.rstrip("\n"))):
             deny.refuse("the Git common directory is in a listed folder")
-    except (OSError, RuntimeError, subprocess.TimeoutExpired, UnicodeError):
+    except SessionRefused:
+        raise
+    except Exception:
         deny.refuse("could not check the worktree or its Git common directory")
 
 
@@ -104,7 +120,7 @@ def prompt_hook() -> int:
         if deny is None:
             return 0
         try:
-            event = json.load(sys.stdin)
+            event = read_json(sys.stdin.buffer)
             if not isinstance(event, dict) or not nonempty_text(event.get("cwd")):
                 raise ValueError("missing working directory")
             cwd = Path(event["cwd"])
@@ -115,7 +131,9 @@ def prompt_hook() -> int:
                 deny.refuse("the Claude session is in a listed folder")
             if isinstance(title, str) and any(fnmatch.fnmatchcase(title, pat) for pat in deny.session_names):
                 deny.refuse("the Claude session title matches a listed pattern")
-        except (OSError, ValueError, RuntimeError):
+        except SessionRefused:
+            raise
+        except Exception:
             deny.refuse("could not check the Claude prompt metadata")
     except SessionRefused as exc:
         print(exc, file=sys.stderr)

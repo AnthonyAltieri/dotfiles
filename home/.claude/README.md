@@ -112,7 +112,9 @@ subfolders, or in sessions with a matching custom title. Set a title with
 `claude --name` or `/rename`. Patterns are case-sensitive shell globs. The
 worker launcher checks the worktree and Git common directory, following
 symlinks so that a linked worktree outside a listed repository is still caught.
-Both checks match the named Unix account. If the list is invalid or can't be
-read, both refuse and name the file. Remove the file to switch the refusal off.
+Both checks match the named Unix account. If the list is invalid, unreadable,
+or over 64 KiB, both refuse and name the file. While the list applies, the
+prompt hook also refuses input over 64 KiB. Remove the list to switch the
+refusal off.
 
 This stops accidents, not a determined agent.
