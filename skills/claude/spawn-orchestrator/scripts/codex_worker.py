@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Iterable, Literal
 
 import run_state
+from session_deny import SessionRefused, guard_worker
 
 DEFAULT_MODEL = "gpt-6.2-sol"
 DEFAULT_EFFORT = "xhigh"
@@ -565,6 +566,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     if not worktree.is_dir():
         print(f"worktree does not exist: {worktree}", file=sys.stderr)
         return 2
+    guard_worker(worktree)
     run_dir.mkdir(parents=True, exist_ok=True)
     paths = run_paths(run_dir)
     if paths["thread"].exists():
@@ -592,6 +594,8 @@ def cmd_resume(args: argparse.Namespace) -> int:
     if not thread_id or not worktree_text:
         print("run dir has no thread_id or worktree; start first", file=sys.stderr)
         return 2
+    worktree = Path(worktree_text)
+    guard_worker(worktree)
     if pid_alive(read_int(paths["pid"])):
         print("a turn is still running; stop it before resuming", file=sys.stderr)
         return 2
@@ -606,7 +610,7 @@ def cmd_resume(args: argparse.Namespace) -> int:
         "-",
     ]
     record_dispatch(run_dir)
-    return run_turn(command, saved_prompt, Path(worktree_text), run_dir, thread_id, containment_from(args))
+    return run_turn(command, saved_prompt, worktree, run_dir, thread_id, containment_from(args))
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -721,7 +725,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except SessionRefused as exc:
+        print(exc, file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

@@ -89,3 +89,32 @@ and stores a one-line `YOU:`, `WAIT:`, or `DONE:` verdict that the next prompt o
 `SubagentStop`, `Stop`, and `SessionEnd`. It prints nothing, so it adds no
 tokens to any context, takes about 30 ms, and always exits 0. Unit tests:
 `python3 -m unittest discover -s home/.claude/hooks`.
+
+## Keep trading work out of the operator account
+
+The prompt hook and `codex_worker.py start` and `resume` do nothing extra by
+default. To switch on the refusal, create
+`${XDG_CONFIG_HOME:-~/.config}/dotfiles/agent-deny-list.json` by hand in the
+operator account. Keep the file outside any checkout. Replace the placeholders
+with your Unix username, project paths, and session title patterns.
+
+```json
+{
+  "operator": "<operator>",
+  "folders": ["~/code/<project>"],
+  "session_names": ["<project>-*"]
+}
+```
+
+Use absolute paths or paths starting with `~/`. Both arrays are required and
+can be empty. The prompt hook refuses prompts in listed folders and their
+subfolders, or in sessions with a matching custom title. Set a title with
+`claude --name` or `/rename`. Patterns are case-sensitive shell globs. The
+worker launcher checks the worktree and Git common directory, following
+symlinks so that a linked worktree outside a listed repository is still caught.
+Both checks match the named Unix account. If the list is invalid, unreadable,
+or over 64 KiB, both refuse and name the file. While the list applies, the
+prompt hook also refuses input over 64 KiB. Remove the list to switch the
+refusal off.
+
+This stops accidents, not a determined agent.
