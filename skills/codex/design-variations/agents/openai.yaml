@@ -1,0 +1,4 @@
+interface:
+  display_name: "design-variations"
+  short_description: "Compare and combine five interactive designs per screen"
+  default_prompt: "Use $design-variations to show me five interactive options for the home screen and help me combine the best parts."
