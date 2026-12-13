@@ -61,6 +61,19 @@ class NeedTests(unittest.TestCase):
 
 
 class DispatchHookTests(unittest.TestCase):
+    def test_worker_exit_records_outcome_without_settling_the_issue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            rs.update(run, lambda d: rs.set_issue(fresh(), "Q-1", "running", START), START)
+            rs.mark_ended(run, "Q-1", "failed", "content-filter", at(4))
+            data = rs.read(run)
+            issue = data["issues"][0]
+            self.assertEqual((issue["state"], issue["worker_status"], issue["reason"], issue["end"]),
+                             ("ended", "failed", "content-filter", "22:04"))
+            self.assertFalse(data["settled"])
+            rs.mark_running(run, "Q-1", "codex", at(5))
+            self.assertFalse({"end", "endAt", "worker_status", "reason"} & rs.read(run)["issues"][0].keys())
+
     def test_worker_dispatch_marks_issue_running_only_once_the_run_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
             run_dir = Path(tmp) / "run-1"

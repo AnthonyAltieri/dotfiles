@@ -22,7 +22,7 @@ Keep `~/.cache/spawn-orchestrator/<run-id>/run.json` current with the helper `ru
 
 - **Run start, and again after a resume or compaction:** `init --epic <key> --epic-title <title> --epic-url <url> --repo <owner/name> --base <branch> --mode <automerge|draft PRs> --tests <default|--min-tests> --issue-url-base <url> --pr-url-base <url>`. It adopts an existing file and keeps its issues and needs. After adopting one, close every open need that is not a question for the user and record its issue as blocked with `--waits`.
 - **Planning:** `issue <key> queued --title <title> [--model codex|opus] [--waits <key>]` for every issue the run owns.
-- **Each verified state change:** `issue <key> <running|queued|blocked|parked|pr-opened|merged> [--pr <n>] [--merge <short sha>]`. `codex_worker.py start` and `resume` record `running` for Codex workers; record Opus dispatches yourself.
+- **Each verified state change:** `issue <key> <running|queued|blocked|parked|pr-opened|merged> [--pr <n>] [--merge <short sha>]`. `codex_worker.py start` and `resume` record `running` on dispatch and `ended` with the worker's status and reason on exit. Verify the outcome before updating the issue. Record Opus dispatches yourself.
 - **Each question the user must answer here** ("Needs you"): `need add --kind "<Sandbox denial|Stalled|Decision>" --key <key> --ask "<the question>" --rec "<recommendation>" --option "<choice>" --option "<choice>"`, at least two options, recommended first. A need means the user has to come into this session and type an answer; nothing else is a need. Use the number it prints in chat, and `need close <n>` once answered.
 - **Each blocked or parked issue that waits on anything else** (another issue, CI, a third party, an action the user takes outside this session, a deferral the user already chose): `issue <key> blocked --waits "<what it waits on>"`, or `parked`. These show as Blocked, never as Needs you.
 - **Each report:** `report --idle "<idle capacity and why>" --next "<the next dispatch or what the run waits on>"`.
@@ -189,12 +189,15 @@ Put the complete implementation contract inside each worker's brief file. The br
 - for UI work that implements a design artifact, the artifact links and screenshots, and this requirement: open the changed pages in a browser, compare them with the artifact side by side at the same viewport, fix every visible difference other than bugs the issue says to fix, and put the comparison screenshots in the PR description;
 - required verification and repository instructions, including any review the worker must run on its own PR (for example `$adversarial-review` when the user requested it); the worker spawns, reads, and closes those reviews itself;
 - owned paths and APIs, and any repository-declared exclusive resource the issue must not use (the orchestrator has already scheduled around it);
+- Give every initial and resume brief a wall budget. Replace N in `If you reach N h, stop and report blocked with what is left` with the number of hours.
 - the Worker Autonomy block below, verbatim;
 - the Linear workpad block from `~/.claude/skills/linear-reporting/worker-block.md`, verbatim, followed by one line giving this session's name as the run name, in every initial and resume brief;
 - the Worker Testing block below, verbatim, in every initial and resume brief;
 - branch name `codex/<issue-key>-<slug>` and the base branch for the PR;
 - the Merge Procedure below; the worker finishes only after verified merge into the base branch and the issue update;
-- the single final report: issue key, PR URL, head SHA, merge commit SHA, manual verification evidence, decisions made without guidance, files touched outside owned paths, newly discovered work, and a terminal status (`merged`, `blocked`, or `failed`).
+- one final report with the issue key, PR URL, head SHA, manual verification evidence, decisions made without guidance, files touched outside owned paths, and newly discovered work. For `merged`, include the merge commit SHA.
+
+Describe the task in plain language. Avoid security-sounding words that misrepresent the work and can trigger the content filter. Keep the scope and constraints explicit.
 
 Do not include parallel neighbors, concurrency state, blanket permission grants, or anything that would lead the worker to wait for or ask the orchestrator.
 
@@ -207,7 +210,7 @@ Every worker brief carries this block verbatim. It is what keeps the worker from
 ```text
 Autonomy contract:
 - You work alone in your own worktree. Nobody will answer a question mid-task: do not ask the orchestrator, do not wait for a reply, do not pause for approval that this brief already grants.
-- Make routine judgment calls yourself and record each one in the PR description. Stop and report `blocked` only when every plausible assumption would be unsafe or would make the work useless.
+- Make routine judgment calls yourself and record each one in the PR description. Report `blocked` if the wall budget expires or every plausible assumption would be unsafe or make the work useless.
 - Write the PR title and body with the `gh-pr-description` skill: a short body, a Before and After pair for every point under What changed, and that skill's technical-writing and unslop passes before you apply it.
 - Sandbox escalations are decided by the automatic approval reviewer. If it denies an action, do not work around it or retry it: finish the work the denial does not affect, then report `blocked` with the denied command and the reviewer's reason.
 - Do not coordinate with other workers. Do not look for, wait on, or message other threads or branches.
@@ -215,7 +218,10 @@ Autonomy contract:
 - Work you discover outside your issue goes in the final report, not into your branch.
 - Run your own checks in your own worktree whenever you need them; you never wait for a slot.
 - Reviews are yours to close. Any review you spawn as a subagent (adversarial review, code review, security review) reports to you, not to the orchestrator: read its findings, fix or explicitly dismiss each one in the PR description, and rerun it if the fix was substantial. Do not report until the reviews you spawned are addressed.
-- Report exactly once, at the end, with a terminal status. No progress messages, no status pings, no questions.
+- Report once at the end. Do not send progress messages or questions. Choose one value for the first line of your final message.
+  STATUS: pr-opened|merged|blocked|failed|review-pass|review-fail
+- If blocked, add a second line naming the blocker and when the wait began in UTC.
+  WAITS: <what> SINCE <UTC>
 ```
 
 ## Schedule Verification and Integration
@@ -255,11 +261,11 @@ Testing, for this run:
 
 Monitoring is passive. Read files; do not message.
 
-- The Bash completion notification for a worker's `start` or `resume` call is the completion signal. Then run `codex_worker.py status --run-dir "$RUN"`: `completed` with a worker status is a claim to verify, `failed` or `stopped` needs the tail of `events.jsonl` and `stderr.log`, and `running` means the notification was for something else.
+- The Bash completion notification for a worker's `start` or `resume` call is the completion signal. Then run `codex_worker.py status --run-dir "$RUN"`: `completed` with a worker status is a claim to verify, `failed` or `stopped` needs the tail of `events.jsonl` and `stderr.log`, and `running` means the notification was for something else. `silent` means over 20 minutes without an event or open command. `orphaned` means the wrapper disappeared without a current exit code.
 - Never trust the process exit code alone. A turn is complete only when `status` reports `completed`, which requires a `turn.completed` event in the last turn.
 - To judge a live worker, read `$RUN/events.jsonl`. Each `command_execution` item carries the command, exit code, and output. A long-running check is not itself a blocker. While reading, judge progress against Stalled Work below and check `codex_worker.py denials --run-dir "$RUN"` for Sandbox Denials.
 - Never message a worker to ask for status, progress, or an ETA, and never answer a question it should decide itself.
-- There is no live steer. To redirect a worker: `codex_worker.py stop`, then `codex_worker.py resume --run-dir "$RUN" --prompt /path/to/followup.md`. Resume only for: a user-directed stop or scope change; the single completion-time correction described below; the user's answer to a Sandbox Denials or Stalled Work question; or a genuinely big decision the worker has stopped on, such as target branch, destructive action, or a scope conflict with another issue. If a worker stops on anything smaller, resume it once with the instruction to decide itself and record the decision in the PR description.
+- There is no live steer. To redirect a worker: `codex_worker.py stop`, then `codex_worker.py resume --run-dir "$RUN" --prompt /path/to/followup.md`. For a content-filter failure, reword the brief and pass the prompt file path to `--prompt`. Otherwise resume only for a user-directed stop or scope change; the single completion-time correction described below; the user's answer to a Sandbox Denials or Stalled Work question; or a genuinely big decision the worker has stopped on, such as target branch, destructive action, or a scope conflict with another issue. If a worker stops on anything smaller, resume it once with the instruction to decide itself and record the decision in the PR description.
 - `resume` exits with code 3 and stops the process if Codex opened a different thread than the recorded one. Treat that as a failed resume, not a new worker.
 - On completion, verify the pushed branch, target base, Linear state, and the merged PR and its commit on the base branch. Confirm the PR adds no test files or test cases and its description lists the manual checks; if not, resume the worker once with the complete list of problems. Do not re-run or re-check reviews the worker spawned itself; its report lists how each finding was closed.
 - Archive the thread as soon as the merge into the base branch is verified, or after a terminal failure is fully recorded. Anything found after the merge is a new issue, not a resume.
