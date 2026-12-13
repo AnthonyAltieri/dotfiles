@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import fleet
 
@@ -142,6 +143,58 @@ class PollTests(unittest.TestCase):
 
 
 class LoadTests(unittest.TestCase):
+    def test_dead_pid_and_nested_stale_exit_are_orphans_in_the_fleet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = root / "runs/r"
+            nested = run / "Q-2/run"
+            nested.mkdir(parents=True)
+            (run / "Q-1").mkdir()
+            (run / "Q-1/pid").write_text("2147483647")
+            (nested / "exit_code").write_text("0")
+            os.utime(nested / "exit_code", (1, 1))
+            (nested / "turn.json").write_text(json.dumps({"wrapper_pid": os.getpid(), "wrapper_start_ticks": -1}))
+            (run / "run.json").write_text(json.dumps({"sessionName": "trading-ui", "repoPath": "/repo"}))
+            (root / "sessions").mkdir()
+            (root / "sessions/s.json").write_text(json.dumps({"sessionId": "s", "name": "trading-ui", "pid": os.getpid()}))
+            with patch.multiple(fleet, SESSIONS_DIR=root / "sessions", PROJECTS_DIR=root / "projects",
+                                STATE_DIR=root / "hooks", RUNS_DIR=root / "runs"):
+                views = fleet.collect("/repo", [], NOW, [])
+        workers = views[0].workers
+        self.assertEqual((workers.orphaned, workers.running, workers.done), (2, 0, 0))
+        health, cells = fleet.rows(views, NOW)[0]
+        self.assertEqual((health.state, health.alert), ("dead-worker", True))
+        self.assertIn("Q-2", cells[-1])
+        self.assertIn("state=error", fleet.status_report("trading-ui", health))
+
+    def test_silent_worker_alerts_even_while_orchestrator_is_waiting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "Q-1"
+            d.mkdir()
+            (d / "turn.json").write_text(json.dumps({"wrapper_pid": os.getpid(), "started_at": NOW - 2 * 3600}))
+            (d / "beat.json").write_text(json.dumps({"last_event_at": NOW - 20 * MIN, "inflight_cmd_since": None}))
+            workers = fleet.codex_workers([d])
+        wait = hooked(triage=fleet.Triage("wait", "waiting for Q-1", NOW))
+        v = fleet.View("trading-ui", session(), wait, None, workers)
+        self.assertFalse(fleet.classify(v, NOW).alert)
+        health = fleet.classify(v, NOW + 1)
+        self.assertEqual((health.state, health.alert), ("stalled", True))
+        self.assertIn("Q-1 silent", health.detail)
+
+    def test_long_gate_is_never_silent_but_alerts_after_ninety_minutes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "Q-1"
+            d.mkdir()
+            (d / "turn.json").write_text(json.dumps({"wrapper_pid": os.getpid(), "started_at": NOW - 2 * 3600}))
+            (d / "beat.json").write_text(json.dumps({"last_event_at": NOW - 30 * MIN, "inflight_cmd_since": NOW - 90 * MIN}))
+            workers = fleet.codex_workers([d])
+        v = fleet.View("trading-ui", session(), hooked(), None, workers)
+        self.assertFalse(fleet.classify(v, NOW).alert)
+        self.assertNotIn("silent", fleet.pace(workers.jobs, NOW))
+        health = fleet.classify(v, NOW + 1)
+        self.assertEqual((health.state, health.alert), ("stalled", True))
+        self.assertIn("command", health.detail)
+
     def test_codex_workers_count_live_pids_and_finished_turns(self):
         with tempfile.TemporaryDirectory() as tmp:
             live, done = Path(tmp) / "Q-1", Path(tmp) / "Q-2"

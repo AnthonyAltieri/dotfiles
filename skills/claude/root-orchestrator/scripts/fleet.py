@@ -8,11 +8,11 @@ view costs no model tokens:
   the user, orchestrator role, dispatched workers, and Haiku's verdict on the
   last message of each orchestrator turn: needs the user, waiting, or done).
 - ~/.claude/sessions/<pid>.json: the live session registry (name, process, status).
-- Worker files: <run>/<issue>/{pid,exit_code,events.jsonl} for Codex workers and
+- Worker files: turn.json, beat.json, pid, exit_code and event timestamps for Codex workers and
   ~/.claude/projects/*/<sessionId>/subagents/*.jsonl for Opus workers.
 - ~/.cache/spawn-orchestrator/<run>/run.json, when an orchestrator keeps one:
-  the settled flag and its run directory only. Its issue states are written by
-  hand and drift, so no column reads them.
+  the settled flag and its run directory only. Worker health comes from the
+  turn files because issue states can lag.
 
 Subcommands:
   whoami    print this session's name; exit 2 unless the user named it
@@ -41,6 +41,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
+# Both skills are installed side by side. Use the same turn reader as codex_worker.py.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "spawn-orchestrator" / "scripts"))
+from run_state import WORKER_SILENT_AFTER, pid_alive, read_turn, worker_issue
+
 SESSIONS_DIR = Path.home() / ".claude" / "sessions"
 PROJECTS_DIR = Path.home() / ".claude" / "projects"
 STATE_DIR = Path.home() / ".cache" / "claude-sessions"
@@ -59,13 +63,14 @@ PACE_HISTORY = 7 * 86400
 PACE_MIN_SAMPLES = 3
 SLOW_RATIO = 2.0
 PACE_TREND_RATIO = 1.5
-WORKER_SILENT_AFTER = 20 * 60
+WORKER_COMMAND_AFTER = 90 * 60
 
-GROUP_ORDER = ("dead", "hung", "needs-you", "stalled", "ok", "settled")
-GROUP_TITLES = {"dead": "dead", "hung": "hung", "needs-you": "needs you", "stalled": "stalled", "ok": "ok", "settled": "done"}
+GROUP_ORDER = ("dead", "dead-worker", "hung", "needs-you", "stalled", "ok", "settled")
+GROUP_TITLES = {"dead": "dead", "dead-worker": "dead worker", "hung": "hung", "needs-you": "needs you",
+                "stalled": "stalled", "ok": "ok", "settled": "done"}
 COLUMNS = ("Health", "Orchestrator", "Running", "Last finished", "Pace", "Note")
 # OSC 7501 program status (https://www.superlogical.com/rex/docs/build/program-status): what each health tells the terminal.
-STATUS_STATES = {"dead": "error", "hung": "blocked", "needs-you": "blocked", "stalled": "blocked", "ok": "working",
+STATUS_STATES = {"dead": "error", "dead-worker": "error", "hung": "blocked", "needs-you": "blocked", "stalled": "blocked", "ok": "working",
                  "settled": "done"}
 STATUS_MSG_LIMIT = 2048
 
@@ -138,6 +143,7 @@ class Job:
     started: float
     ended: float | None = None
     active_at: float | None = None
+    inflight_cmd_since: float | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +151,11 @@ class Workers:
     running: int = 0
     done: int = 0
     jobs: tuple[Job, ...] = ()
+    orphans: tuple[str, ...] = ()
+
+    @property
+    def orphaned(self) -> int:
+        return len(self.orphans)
 
 
 @dataclass(frozen=True)
@@ -180,6 +191,21 @@ def latest(*stamps: float | None) -> float | None:
     return max(present) if present else None
 
 
+def worker_stall(jobs: Iterable[Job], now: float) -> str | None:
+    overdue = []
+    for job in jobs:
+        if job.ended is not None:
+            continue
+        if job.inflight_cmd_since is not None:
+            elapsed = now - job.inflight_cmd_since
+            if elapsed > WORKER_COMMAND_AFTER:
+                overdue.append((elapsed, f"{job.key} command in flight {duration(elapsed)}"))
+        elif job.active_at is not None and now - job.active_at > WORKER_SILENT_AFTER:
+            elapsed = now - job.active_at
+            overdue.append((elapsed, f"{job.key} silent {age(elapsed)}"))
+    return max(overdue)[1] if overdue else None
+
+
 def classify(view: View, now: float) -> Health:
     s, h, run, w = view.session, view.hooked, view.run, view.workers
     if run is not None and run.settled:
@@ -187,6 +213,11 @@ def classify(view: View, now: float) -> Health:
     if (h is not None and h.status == "ended") or s is None or not s.alive:
         last = latest(h.updated_at if h else None, s.status_at if s else None, run.updated_at if run else None)
         return Health("dead", f"session gone · last seen {age(now - (last or now))} ago", alert=True)
+    if w.orphaned:
+        return Health("dead-worker", f"{w.orphaned} orphaned: {', '.join(w.orphans)}", alert=True)
+    stall = worker_stall(w.jobs, now)
+    if stall:
+        return Health("stalled", stall, alert=True)
     if h is not None and h.waiting is not None:
         what = "question" if h.waiting.kind == "question" else "permission"
         open_for = now - h.waiting.since
@@ -241,10 +272,9 @@ def pace(jobs: Iterable[Job], now: float) -> str:
     that finished in the last two hours were faster or slower than usual."""
     jobs = list(jobs)
     running = [j for j in jobs if j.ended is None]
-    silent = [j for j in running if j.active_at is not None and now - j.active_at > WORKER_SILENT_AFTER]
-    if silent:
-        j = min(silent, key=lambda j: j.active_at)
-        return f"{j.key} silent {age(now - j.active_at)}"
+    stall = worker_stall(running, now)
+    if stall:
+        return stall
     finished = [j for j in jobs if j.ended is not None and now - j.ended < PACE_HISTORY]
     earlier = [j.ended - j.started for j in finished if now - j.ended >= RECENT_WINDOW]
     if len(earlier) < PACE_MIN_SAMPLES:
@@ -399,38 +429,26 @@ def newest_mtime(paths: Iterable[Path]) -> float | None:
     return max(stamps) if stamps else None
 
 
-def pid_alive(pid: object) -> bool:
-    if not isinstance(pid, int):
-        return False
-    try:
-        os.kill(pid, 0)
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
-
-
 def codex_workers(dirs: Iterable[Path]) -> Workers:
     running = done = 0
     jobs = []
+    orphans = []
     for d in dirs:
-        try:
-            pid = int((d / "pid").read_text().strip()) if (d / "pid").exists() else None
-        except (OSError, ValueError):
-            pid = None
-        started, active = newest_mtime([d / "brief.md"]), newest_mtime([d / "events.jsonl"])
-        if pid_alive(pid):
+        turn = read_turn(d)
+        key = worker_issue(d).name
+        if turn.orphaned:
+            orphans.append(key)
+            continue
+        if turn.alive:
             running += 1
-            ended = None
-        elif (d / "exit_code").exists():
+        elif turn.ended_at is not None:
             done += 1
-            ended = newest_mtime([d / "exit_code"])
         else:
             continue
+        started = turn.started_at or turn.last_event_at
         if started is not None:
-            jobs.append(Job(d.name, started, ended, active))
-    return Workers(running, done, tuple(jobs))
+            jobs.append(Job(key, started, turn.ended_at, turn.last_event_at or started, turn.inflight_cmd_since))
+    return Workers(running, done, tuple(jobs), tuple(sorted(orphans)))
 
 
 def load_sessions(warnings: list[str]) -> dict[str, Session]:
@@ -521,10 +539,13 @@ def collect(repo: str, names: list[str], now: float, warnings: list[str]) -> lis
                 continue
         dirs = {Path(d) for d in (h.codex_dirs if h else ())}
         if run is not None:
-            dirs |= {p.parent for p in (RUNS_DIR / run.run_id).glob("*/events.jsonl")}
+            root = RUNS_DIR / run.run_id
+            for pattern in ("*/events.jsonl", "*/turn.json", "*/pid", "*/exit_code"):
+                dirs.update(p.parent for p in root.glob(pattern))
+            dirs.update(root.glob("*/run"))
         codex = codex_workers(dirs)
         workers = Workers(codex.running + (h.opus_running if h else 0), codex.done + (h.opus_done if h else 0),
-                          codex.jobs + (h.opus_jobs if h else ()))
+                          codex.jobs + (h.opus_jobs if h else ()), codex.orphans)
         last = latest(h.updated_at if h else None, s.status_at if s else None, run.updated_at if run else None) or 0
         gone = s is None or not s.alive or (run is not None and run.settled)
         if gone and not names and now - last > GONE_VISIBLE_FOR:

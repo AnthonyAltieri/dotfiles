@@ -74,12 +74,15 @@ For each eligible issue admitted by the selected concurrency mode and current ca
 - the issue key and URL, the intended outcome, and its acceptance criteria;
 - constraints, non-goals, and the verification the child must run, including any review it must run on its own PR (for example `$adversarial-review` when the user requested it); the child spawns, reads, and closes those reviews itself;
 - owned paths and APIs, and any repository-declared exclusive resource the issue must not use (the orchestrator has already scheduled around it);
+- Give every initial and resume brief a wall budget. Replace N in `If you reach N h, stop and report blocked with what is left` with the number of hours.
 - the Worker Autonomy block below, verbatim;
 - the Linear workpad block from `~/.codex/skills/linear-reporting/worker-block.md`, verbatim, followed by one line giving this session's name as the run name, in every initial and resume prompt;
 - the common Worker Testing Guidance block and exactly one verification-mode block below, verbatim; include the selected mode in every resume brief and pass it to any worker-created subagents;
 - the branch to work on (`codex/<issue-key>-<slug>`) and the base branch to target;
 - this thread's identity, the original invocation reference and scope, completion mode, and selected merge actor: by default, changes verified under the testing policy, branch pushed, draft PR opened against the base branch, and Linear issue updated; with `--automerge`, include the Optional Automerge procedure below and tell the child who performs the merge;
-- the single final report through `send_message_to_thread` (a Claude worker gives it as its last response instead): issue key, PR URL, head SHA, verification evidence, decisions made without guidance, files touched outside owned paths, newly discovered work, and a terminal status (`pr-opened`, `merge-ready`, `merged`, `blocked`, or `failed`). `merge-ready` is the child's terminal status when the orchestrator is the merge actor; `merged` includes the merge commit SHA and applies only when the child is the merge actor.
+- one final report through `send_message_to_thread` or the Claude worker's last response. Include the issue key, PR URL, head SHA, verification evidence, decisions made without guidance, files touched outside owned paths, and newly discovered work. For an orchestrator-owned merge, put `merge-ready` below `STATUS: pr-opened`. For `merged`, include the merge commit SHA.
+
+Describe the task in plain language. Avoid security-sounding words that misrepresent the work and can trigger the content filter. Keep the scope and constraints explicit.
 
 Do not include parallel neighbors, concurrency mode, ceilings, or anything that would lead the child to wait for or ask the orchestrator.
 
@@ -110,7 +113,7 @@ Every child brief carries this block verbatim. It is what keeps the child from t
 ```text
 Autonomy contract:
 - You work alone in your own worktree. Nobody will answer a question mid-task: do not ask the orchestrator, do not wait for a reply, do not pause for approval that this brief already grants.
-- Make routine judgment calls yourself and record each one in the PR description. Stop and report `blocked` only when every plausible assumption would be unsafe or would make the work useless.
+- Make routine judgment calls yourself and record each one in the PR description. Report `blocked` if the wall budget expires or every plausible assumption would be unsafe or make the work useless.
 - Write the PR title and body with the `gh-pr-description` skill: a short body, a Before and After pair for every point under What changed, and that skill's technical-writing and unslop passes before you apply it.
 - Sandbox escalations are decided by the automatic approval reviewer. If it denies an action, do not work around it or retry it: finish the work the denial does not affect, then report `blocked` with the denied command and the reviewer's reason.
 - Do not coordinate with other workers. Do not look for, wait on, or message other threads or branches.
@@ -118,7 +121,10 @@ Autonomy contract:
 - Work you discover outside your issue goes in the final report, not into your branch.
 - Run your own checks in your own worktree whenever you need them; you never wait for a slot.
 - Reviews are yours to close. Any review you spawn as a subagent (adversarial review, code review, security review) reports to you, not to the orchestrator: read its findings, fix or explicitly dismiss each one in the PR description, and rerun it if the fix was substantial. Do not report until the reviews you spawned are addressed.
-- Report exactly once, at the end, with a terminal status. No progress messages, no status pings, no questions.
+- Report once at the end. Do not send progress messages or questions. Choose one value for the first line of your final message.
+  STATUS: pr-opened|merged|blocked|failed|review-pass|review-fail
+- If blocked, add a second line naming the blocker and when the wait began in UTC.
+  WAITS: <what> SINCE <UTC>
 ```
 
 ## Schedule Verification and Integration
@@ -137,7 +143,7 @@ Child procedure (in the brief):
 
 1. Prepare and verify the draft PR under the testing policy, then audit your own new or changed tests against the Worker Testing Guidance and fix violations before continuing.
 2. Fetch current `main`. If it moved since your last verification, update the branch under repository rules and rerun the affected checks under the selected verification mode. Leave the PR as a draft unless you are the merge actor.
-3. Update the Linear issue to reflect a PR awaiting merge, then report `merge-ready` once with the PR URL, head SHA, and review/check evidence. Your task is complete; do not wait for the merge.
+3. Update the Linear issue to reflect a PR awaiting merge, then report `STATUS: pr-opened` once with `merge-ready` on the next line and the PR URL, head SHA, and review/check evidence. Your task is complete; do not wait for the merge.
 
 Orchestrator procedure, one issue at a time:
 
