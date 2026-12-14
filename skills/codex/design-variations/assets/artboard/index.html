@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Artboards</title>
+  <link rel="stylesheet" href="artboard.css">
+  <script defer src="screens.js"></script>
+  <script defer src="artboard.js"></script>
+  <script defer src="export.js"></script>
+  <script defer src="comments.js"></script>
+</head>
+<body>
+  <header>
+    <svg class="mark" width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden="true">
+      <path d="M0 23 10 3h6L6 23zm9 0L19 3h6L15 23zm9 0 4-8 4 8z"/>
+    </svg>
+    <b id="project"></b><span class="slash">/</span>
+    <select id="screen" aria-label="Screen"></select>
+    <span class="space"></span>
+    <select id="size" aria-label="Screen size" title="Screen size in CSS pixels"></select>
+    <button id="back" data-icon="grid" hidden>All frames</button>
+    <button id="comments" data-icon="bubble" title="Hold Shift to click or drag a comment (C to toggle)" aria-label="Comment" aria-pressed="false">Comment</button>
+    <button id="compare" data-icon="split">Compare</button>
+    <button id="export" data-icon="download" hidden>PNG</button>
+    <button id="copy" data-icon="link">Copy link</button>
+  </header>
+  <main id="canvas" aria-label="Design canvas">
+    <div id="world"></div>
+  </main>
+  <aside id="prompt" hidden>
+    <span id="count"></span>
+    <button id="show" disabled>Compare</button>
+    <button id="cancel" data-icon="close" aria-label="Cancel comparison"></button>
+  </aside>
+  <footer>
+    <span id="details"></span>
+    <nav aria-label="Canvas controls">
+      <button id="pointer" data-icon="pointer" title="Select and interact (V)" aria-pressed="true"></button>
+      <button id="pan" data-icon="hand" title="Pan (H or hold Space)" aria-pressed="false"></button>
+      <i></i>
+      <button id="out" data-icon="minus" title="Zoom out (−)"></button>
+      <button id="zoom" title="Actual size (1)"></button>
+      <button id="in" data-icon="plus" title="Zoom in (+)"></button>
+      <i></i>
+      <button id="fit" data-icon="fit" title="Fit to window (0)"></button>
+      <button id="arrange" data-icon="grid" title="Reset layout"></button>
+    </nav>
+    <button id="help" aria-label="Keyboard shortcuts" title="Help">?</button>
+  </footer>
+  <div role="status" id="status"></div>
+  <dialog id="helpDialog">
+    <button data-icon="close" aria-label="Close help"></button>
+    <h2>Working on the canvas</h2>
+    <p>Drag a title to move a frame. Double-click it to focus. Try the controls inside each design independently.</p>
+    <p>Hold Shift and click an element or drag a box to pin a comment. You can start a box in the margin. Press C to stay in comment mode and Escape to exit. When ready, tell Codex “Check the artboard comments” in chat.</p>
+    <p>Change the screen size to resize all frames together. Pins stay with their original size. Open Notes to revisit them.</p>
+    <p>Select Compare, then pick two or more frames. Copy link shares the current selection with people who have access.</p>
+    <p>Drag the background to pan. Pinch or use ⌘ / Ctrl + scroll to zoom. On touch screens use the hand tool over designs.</p>
+    <dl>
+      <dt>Select / Pan</dt><dd>V / H</dd>
+      <dt>Temporary pan</dt><dd>Space</dd>
+      <dt>Fit / Actual size</dt><dd>0 / 1</dd>
+      <dt>Zoom</dt><dd>− / +</dd>
+      <dt>Back to board</dt><dd>Esc</dd>
+    </dl>
+  </dialog>
+  <aside hidden id="guidance"><span>Click an element or drag a box</span><button id="history" type="button">Notes</button><button id="done" type="button">Done</button></aside>
+  <dialog id="note">
+    <button id="dismiss" aria-label="Close comment">×</button>
+    <strong id="location"></strong>
+    <form>
+      <label for="message" id="target"></label>
+      <textarea id="message" maxlength="1200" placeholder="What would you change?" required></textarea>
+      <p class="review-hint">When you’re done, tell Codex “Check the artboard comments” in chat.</p>
+      <div id="error" role="alert"></div>
+      <button id="post">Post comment</button>
+    </form>
+    <section id="thread"><p></p><strong></strong><p></p></section>
+  </dialog>
+  <dialog id="log"><button aria-label="Close comments">×</button><h2>Comments</h2><section></section></dialog>
+</body>
+</html>
