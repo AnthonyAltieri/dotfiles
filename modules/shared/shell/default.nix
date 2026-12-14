@@ -8,6 +8,7 @@ in
   imports = [
     ./zsh.nix
     ./herdr.nix
+    ./gh-stack.nix
   ];
 
   home.packages = lib.optionals useNixPackages [
