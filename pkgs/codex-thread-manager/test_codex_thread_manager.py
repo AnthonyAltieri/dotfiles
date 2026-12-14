@@ -88,7 +88,7 @@ class ContractTests(unittest.TestCase):
         turn = turn_start_params("thread-1", "implement it")
 
         self.assertFalse(thread["ephemeral"])
-        self.assertEqual(thread["model"], "gpt-6.2-sol")
+        self.assertEqual(thread["model"], "gpt-6.3-astra")
         self.assertEqual(thread["sandbox"], "workspace-write")
         self.assertEqual(turn["model"], WORKER_MODEL)
         self.assertEqual(turn["effort"], "xhigh")
