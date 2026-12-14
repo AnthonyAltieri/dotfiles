@@ -12,7 +12,7 @@ CODEX_EXECUTABLE_ENV = "CODEX_THREAD_MANAGER_CODEX"
 
 # Codex Desktop ships its own app-server binary. Preferring it keeps this
 # bridge and the Desktop on one Codex version so both write the same thread
-# store format; a stale Homebrew `codex` on PATH is the fallback.
+# store format; `codex` on PATH is the fallback.
 DESKTOP_CODEX_CANDIDATES = (
     "/Applications/ChatGPT.app/Contents/Resources/codex",
     "/Applications/Codex.app/Contents/Resources/codex",
