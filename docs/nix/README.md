@@ -162,24 +162,30 @@ Managed examples:
 - the managed `~/.codex/rules/base.rules` baseline and `~/.codex/AGENTS.md`
 
 Darwin profiles additionally manage the `atlas` skill for both Codex and Claude. The work profile also manages the `observe` skill for both agents.
-It applies a targeted merge to `~/.codex/config.toml` for Codex's Notion remote MCP connection:
+
+Personal and work fill in missing **Approve for me** settings in `~/.codex/config.toml`. Activation keeps explicit values and omits `sandbox_mode` when `default_permissions` selects a profile.
 
 ```toml
-[features]
-rmcp_client = true
+approvals_reviewer = "auto_review"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+```
 
+Both profiles configure Linear. Work also adds the following Notion connection.
+
+```toml
 [mcp_servers.notion]
 url = "https://mcp.notion.com/mcp"
 ```
 
-That merge intentionally touches only those keys. Notion OAuth state remains local; on a new machine, run `codex mcp login notion` after applying the work profile.
+The merge also removes the obsolete `features.rmcp_client` flag from earlier activations. Other settings and OAuth state stay local. On a new machine, run `codex mcp login notion` after applying the work profile.
 
 The active profile also builds the Rust-backed helper commands from the managed skill sources. That includes commands such as `atlas-cli`, `fetch-comments`, `classify-ci-log`, and `sql-read`. Adding an image or video to a PR body uses `gh`'s built-in `--attach` flag (gh 2.99.0+), as described in the `gh-manage-pr` and `gh-pr-body` skills.
 The managed `.codex` and `.claude` payloads are copied into place as regular files during activation rather than symlinked, which avoids local skill discovery issues in Codex and Claude.
 
 Unmanaged examples:
 
-- `~/.codex/config.toml`, except for the work profile's targeted Notion MCP merge
+- `~/.codex/config.toml`, except for the approval defaults and MCP merge
 - `~/.codex/auth.json`
 - `~/.codex/rules/default.rules`
 - `~/.codex/history.jsonl`
