@@ -89,3 +89,10 @@ git switch -c <branch-name> origin/main
 ## Lint Changed Files
 
 - Lint the files you changed with the repo's configured linter before the first full gate. Skip this when the repo has no linter.
+
+## Asking the Owner for Input
+
+- When you need the owner's input (a decision, an approval, or a fact only they have), also write the question up in two places, and link both from the ticket:
+  - a Linear document on the ticket, titled "Input needed: <ticket key>: <question>";
+  - a claude.ai artifact with the same content, if your tools can publish one. Codex can't: write "artifact still owed" in the Linear document.
+- When the ticket is done or canceled, delete both. The agent that closes the ticket does it, and so does any agent that finds one left over for a closed ticket. Deleting an artifact asks the owner to confirm.
