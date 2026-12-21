@@ -75,7 +75,7 @@ assert_jq() {
 
 assert_agent_mcp_servers() {
   assert_jq '.activationEntries | index("dotfilesAgentMcpServers") != null' "Expected agent MCP servers activation entry"
-  assert_jq '.agentMcpServersScript | contains("merge-codex-mcp-servers.py")' "Expected Codex MCP merge in agent MCP activation entry"
+  assert_jq '.agentMcpServersScript | contains("merge-codex-config.py")' "Expected Codex config merge in agent MCP activation entry"
   assert_jq '.agentMcpServersScript | contains("merge-claude-mcp-servers.py")' "Expected Claude MCP merge in agent MCP activation entry"
   assert_jq '.agentMcpServers.linear == "https://mcp.linear.app/mcp"' "Expected Linear MCP server to be declared"
 }
@@ -275,6 +275,12 @@ esac
 if [[ "${FULL_ACTIVATE:-0}" == "1" ]]; then
   rm -f result
   nix --extra-experimental-features "nix-command flakes" build --impure --no-write-lock-file ".#homeConfigurations.${profile_output}.activationPackage"
+  case "$profile_output" in
+    work-linux|work-aarch64-linux)
+      mkdir -p "$HOME/.codex"
+      printf '%s\n' 'approvals_reviewer = "user"' '[features]' 'rmcp_client = true' 'js_repl = false' > "$HOME/.codex/config.toml"
+      ;;
+  esac
   ./result/activate
 
   for path in \
@@ -329,14 +335,24 @@ if [[ "${FULL_ACTIVATE:-0}" == "1" ]]; then
   fi
 
   case "$profile_output" in
+    personal-linux|personal-aarch64-linux)
+      grep -Fxq 'approvals_reviewer = "auto_review"' "$HOME/.codex/config.toml"
+      grep -Fxq 'approval_policy = "on-request"' "$HOME/.codex/config.toml"
+      grep -Fxq 'sandbox_mode = "workspace-write"' "$HOME/.codex/config.toml"
+      ;;
     work-linux|work-aarch64-linux)
-      if [[ ! -f "$HOME/.codex/config.toml" ]]; then
-        echo "Expected work profile activation to create Codex config.toml" >&2
+      if ! grep -Fxq 'approvals_reviewer = "user"' "$HOME/.codex/config.toml"; then
+        echo "Expected work profile activation to preserve manual approval review" >&2
         exit 1
       fi
 
-      if ! grep -Fq 'rmcp_client = true' "$HOME/.codex/config.toml"; then
-        echo "Expected work profile activation to enable rmcp_client" >&2
+      if grep -Fq 'rmcp_client' "$HOME/.codex/config.toml"; then
+        echo "Expected work profile activation to remove the obsolete rmcp_client flag" >&2
+        exit 1
+      fi
+
+      if ! grep -Fq 'js_repl = false' "$HOME/.codex/config.toml"; then
+        echo "Expected work profile activation to preserve unrelated Codex features" >&2
         exit 1
       fi
 

@@ -23,10 +23,10 @@ in
     description = ''
       Remote (HTTP) MCP servers, name to URL, merged into both agents'
       otherwise-unmanaged configs at activation: `~/.codex/config.toml`
-      (`[mcp_servers.<name>]` plus `features.rmcp_client`) and
+      (`mcp_servers.<name>.url`) and
       `~/.claude/.claude.json` (`mcpServers.<name>`, what
-      `claude mcp add -s user` writes). The merge is targeted — declared
-      servers only; other keys, servers, and OAuth state stay untouched.
+      `claude mcp add -s user` writes). The Codex merge also fills in missing
+      Approve for me settings and removes the obsolete `features.rmcp_client` flag.
     '';
   };
 
@@ -70,11 +70,11 @@ in
           if [ -n "''${DRY_RUN_CMD:-}" ]; then
             echo "Would merge MCP servers ($claude_servers_json) into $claude_config_file"
             ${lib.optionalString (cfg != { }) ''
-              echo "Would merge remote MCP servers ($servers_json) into $codex_config_file"
+              echo "Would set Codex approval defaults and merge remote MCP servers ($servers_json) into $codex_config_file"
             ''}
           else
             ${lib.optionalString (cfg != { }) ''
-          "${codexTomlPython}/bin/python" ${../../../scripts/merge-codex-mcp-servers.py} \
+          "${codexTomlPython}/bin/python" ${../../../scripts/merge-codex-config.py} \
             "$codex_config_file" "$servers_json"
             ''}
           "${pkgs.python3}/bin/python" ${../../../scripts/merge-claude-mcp-servers.py} \

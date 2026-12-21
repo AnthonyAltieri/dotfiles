@@ -1,10 +1,9 @@
-"""Merge declared remote MCP servers into the Codex config TOML.
+"""Set Codex approval defaults and merge declared remote MCP servers.
 
-Usage: merge-codex-mcp-servers.py <config.toml> '<{"name": "url", ...}>'
+Usage: merge-codex-config.py <config.toml> '<{"name": "url", ...}>'
 
-Targeted merge only: sets `features.rmcp_client` plus `mcp_servers.<name>.url`
-for each declared server, and leaves every other key (other servers, OAuth
-state, desktop settings) untouched.
+Preserve explicit preferences and remove the obsolete `features.rmcp_client`
+flag added by earlier activations.
 """
 
 import json
@@ -41,8 +40,14 @@ else:
     config = {}
     original_mode = 0o600
 
-features = require_table(config, "features", CONFIG_PATH)
-features["rmcp_client"] = True
+# Match --approve-for-me without overriding local choices or a named sandbox.
+config.setdefault("approvals_reviewer", "auto_review")
+config.setdefault("approval_policy", "on-request")
+if "default_permissions" not in config:
+    config.setdefault("sandbox_mode", "workspace-write")
+
+if "features" in config:
+    require_table(config, "features", CONFIG_PATH).pop("rmcp_client", None)
 
 mcp_servers = require_table(config, "mcp_servers", CONFIG_PATH)
 for name, url in sorted(SERVERS.items()):
