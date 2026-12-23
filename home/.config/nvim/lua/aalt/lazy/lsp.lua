@@ -234,6 +234,18 @@ return {
                 vim.lsp.config(server_name, server_config)
             end
 
+            -- Blood ships its language server with the compiler, outside Mason.
+            vim.filetype.add({ extension = { blood = "blood" } })
+            if vim.fn.executable("blood") == 1 then
+                vim.lsp.config("blood", {
+                    cmd = { "blood", "lsp" },
+                    filetypes = { "blood" },
+                    root_markers = { "workspace.blood", "package.blood" },
+                    capabilities = capabilities,
+                })
+                vim.lsp.enable("blood")
+            end
+
             vim.api.nvim_create_user_command("LspInfo", function()
                 local clients = vim.lsp.get_clients({ bufnr = 0 })
                 if #clients == 0 then

@@ -30,9 +30,6 @@ run_case() {
 }
 
 run_case "capability_merge" <<'EOF'
-local configured = {}
-local original_lsp_config = vim.lsp.config
-
 package.loaded["aalt.lsp_navigation"] = { setup = function() end }
 package.loaded["aalt.mason_packages"] = { ensure_installed = function() return {} end }
 package.loaded["blink.cmp"] = {
@@ -44,20 +41,15 @@ package.loaded["mason"] = { setup = function() end }
 package.loaded["mason-tool-installer"] = { setup = function() end }
 package.loaded["mason-lspconfig"] = { setup = function() end }
 
-vim.lsp.config = function(name, config)
-	configured[name] = vim.deepcopy(config)
-end
-
 local config_path = vim.fn.getenv("REPO_LUA") .. "/aalt/lazy/lsp.lua"
 local plugin = assert(dofile(config_path)[1])
 plugin.config()
-vim.lsp.config = original_lsp_config
 
-local tsgo_experimental = assert(configured.tsgo.capabilities.experimental)
+local tsgo_experimental = assert(vim.lsp.config.tsgo.capabilities.experimental)
 assert(tsgo_experimental.hoverVerbosityLevel == true, "tsgo should advertise hover verbosity")
 assert(tsgo_experimental.sentinel == true, "tsgo capability merge should preserve shared fields")
 
-local pyrefly_experimental = assert(configured.pyrefly.capabilities.experimental)
+local pyrefly_experimental = assert(vim.lsp.config.pyrefly.capabilities.experimental)
 assert(pyrefly_experimental.sentinel == true, "other servers should retain shared experimental fields")
 assert(pyrefly_experimental.hoverVerbosityLevel == nil, "hover verbosity should remain tsgo-specific")
 

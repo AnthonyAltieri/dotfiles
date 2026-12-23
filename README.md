@@ -230,11 +230,17 @@ DOTFILES_WORK_HOMEBREW_CASKS=private-cask
 
 This repo manages a curated subset of `~/.codex` and `~/.claude`.
 
-All skills live in a single canonical `skills/` tree in this repo and are copied to each agent's skill directory. Shared skills (`adversarial-review`, `atlas`, `bro`, `create-formal-verification-skill`, `dense-tables`, `frontend-design`, `gh-address-comments`, `gh-fix-ci`, `gh-pr-description`, `handoff`, `how`, `improve-codebase-architecture`, `linear-claim-work`, `linear-reporting`, `maintain-formal-verification-skill`, `notion-knowledge-capture`, `notion-read`, `observe`, `perf-trace`, `programming`, `slack-writing`, `sql-read`, `statechart`, `teach`, `technical-writing`, `test-audit`, `unslop`, `why`) deploy to both agents.
+All skills live in a single canonical `skills/` tree in this repo and are copied to each agent's skill directory. Shared skills (`adversarial-review`, `atlas`, `blood`, `bro`, `create-formal-verification-skill`, `dense-tables`, `frontend-design`, `gh-address-comments`, `gh-fix-ci`, `gh-pr-description`, `handoff`, `how`, `improve-codebase-architecture`, `linear-claim-work`, `linear-reporting`, `maintain-formal-verification-skill`, `notion-knowledge-capture`, `notion-read`, `observe`, `perf-trace`, `programming`, `slack-writing`, `sql-read`, `statechart`, `teach`, `technical-writing`, `test-audit`, `unslop`, `why`) deploy to both agents.
 
 Each agent has its own `design-variations` and `spawn-orchestrator` skills. For `design-variations`, [Codex](skills/codex/design-variations/SKILL.md) uses a private ChatGPT Site with movable artboards, Shift-click and Shift-drag comments, and review on request in chat. [Claude](skills/claude/design-variations/SKILL.md) uses an artifact artboard. Both let you compare five interactive designs per screen and combine your favorites.
 
 Codex additionally gets `generate-sprite-sheets`, `gh-pr-body`, and `ultragoal`. Claude additionally gets `gh-manage-pr` and `root-orchestrator`, which watches every orchestrator session on a repository, posts a health summary every 10 minutes, and flags stalled, hung, or dead orchestrators.
+
+### Blood
+
+The [Blood skill](skills/shared/blood/SKILL.md), references and examples come from [anomalyco/blood@5acfa5e](https://github.com/anomalyco/blood/tree/5acfa5e1b0812020c46f0ab8471ccbb98ed141da/skills/blood) under the [MIT license](skills/shared/blood/LICENSE.txt). The three maintenance scripts require a Blood source checkout and stay upstream.
+
+Home Manager copies the skill to both agents. Install the [Blood toolchain](https://github.com/anomalyco/blood#get-started) separately. To use the existing `~/.local/bin` on PATH, run `ln -s "$HOME/.blood/bin/blood" "$HOME/.local/bin/blood"` after installation. Run `blood --version` to verify and `blood update` to upgrade.
 
 ### Skills vendored from pstack
 
