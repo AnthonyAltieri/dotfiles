@@ -2,6 +2,7 @@
 let
   sharedHomeModules = [
     ../modules/shared/base.nix
+    ../modules/shared/blood.nix
     ../modules/shared/files.nix
     ../modules/shared/agents
     ../modules/shared/editors
