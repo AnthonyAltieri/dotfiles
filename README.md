@@ -240,7 +240,7 @@ Codex additionally gets `generate-sprite-sheets`, `gh-pr-body`, and `ultragoal`.
 
 The [Blood skill](skills/shared/blood/SKILL.md), references and examples come from [anomalyco/blood@5acfa5e](https://github.com/anomalyco/blood/tree/5acfa5e1b0812020c46f0ab8471ccbb98ed141da/skills/blood) under the [MIT license](skills/shared/blood/LICENSE.txt). The three maintenance scripts require a Blood source checkout and stay upstream.
 
-Home Manager copies the skill to both agents. Install the [Blood toolchain](https://github.com/anomalyco/blood#get-started) separately. To use the existing `~/.local/bin` on PATH, run `ln -s "$HOME/.blood/bin/blood" "$HOME/.local/bin/blood"` after installation. Run `blood --version` to verify and `blood update` to upgrade.
+Home Manager copies the skill to both agents. On `personal` and `work`, bootstrap also installs the latest [Blood toolchain](https://github.com/anomalyco/blood#get-started) into `~/.blood` the first time it runs, using upstream's installer pinned to a reviewed commit, and puts `~/.blood/bin` on PATH. On Linux it installs Clang from nixpkgs too, because Blood needs Clang 16+ to link; macOS uses the Xcode Command Line Tools' clang. Later bootstraps leave an existing install alone: run `blood update` to upgrade and `blood --version` to check.
 
 ### Skills vendored from pstack
 
