@@ -5,7 +5,7 @@ The orchestrator reports events; this script writes the file. Every write
 fills the values an agent would otherwise copy by hand: timestamps, session
 name and id, repository path, the dashboard's HH:MM fields, need ages,
 `settled`, and `lastProgressAt`. Writes hold a lock and replace the file
-atomically, because codex_worker.py writes the same file on dispatch.
+atomically, because codex_worker.py writes the same file on dispatch and exit.
 
   init     create or adopt the run header (safe to repeat after a resume)
   issue    set one issue's state and details
@@ -27,17 +27,20 @@ import os
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
 RUNS_DIR = Path.home() / ".cache" / "spawn-orchestrator"
 SESSIONS_DIR = Path.home() / ".claude" / "sessions"
+WORKER_SILENT_AFTER = 20 * 60
 
-STATES = ("running", "queued", "blocked", "parked", "pr-opened", "merged")
+STATES = ("running", "ended", "queued", "blocked", "parked", "pr-opened", "merged")
 TERMINAL = ("pr-opened", "merged")
+ENDED_STATES = ("ended", *TERMINAL)
 SETTLED_STATES = (*TERMINAL, "parked")
-PROGRESS_STATES = ("running", *TERMINAL)
+PROGRESS_STATES = ("running", *ENDED_STATES)
 NEED_KINDS = ("Sandbox denial", "Stalled", "Decision")
 WAITING_STATES = ("queued", "blocked", "parked")
 HEADER_FIELDS = ("epic", "epicTitle", "epicUrl", "repo", "base", "mode", "tests", "issueUrlBase", "prUrlBase")
@@ -105,13 +108,16 @@ def set_issue(data: Data, key: str, state: str, now: datetime, **fields: object)
         issue = {"key": key}
         issues.append(issue)
     previous = issue.get("state")
-    issue.update({k: v for k, v in fields.items() if v is not None})
+    issue.update({k: v for k, v in fields.items() if v is not None or k == "worker_status"})
     issue["state"] = state
     if state == "running" and "startAt" not in issue and "start" not in issue:
         issue["startAt"] = iso(now)
-    if state in TERMINAL and previous != state:
+    if previous == "ended" and state != "ended":
+        issue.pop("worker_status", None)
+        issue.pop("reason", None)
+    if state in ENDED_STATES and previous != state:
         issue["endAt"] = iso(now)
-    if state not in TERMINAL:
+    if state not in ENDED_STATES:
         issue.pop("endAt", None)
         issue.pop("end", None)
     if state not in WAITING_STATES:
@@ -173,6 +179,100 @@ def render(data: Data, now: datetime) -> Data:
     }
 
 
+# ---- current Codex turn, shared by status and fleet -----------------------------
+
+
+def worker_issue(directory: Path) -> Path:
+    """Workers use either <run>/<issue> or <run>/<issue>/run."""
+    return directory.parent if directory.name == "run" else directory
+
+
+def pid_start_ticks(pid: int) -> int | None:
+    """Linux stat field 22. The parenthesized process name can contain spaces and ')'."""
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()
+        return int(fields[19])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def pid_alive(pid: object, start_ticks: int | None = None) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        pass
+    except (OSError, OverflowError):
+        return False
+    return start_ticks is None or start_ticks == pid_start_ticks(pid)
+
+
+def metadata(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def read_int(path: Path) -> int | None:
+    try:
+        return int(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def mtime(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
+def timestamp(value: object) -> float | None:
+    if isinstance(value, (float, int)):
+        return float(value)
+    moment = parse(value)
+    return moment.timestamp() if moment else None
+
+
+@dataclass(frozen=True)
+class Turn:
+    number: int
+    events_offset: int
+    started_at: float | None
+    last_event_at: float | None
+    inflight_cmd_since: float | None
+    pid: int | None
+    alive: bool
+    orphaned: bool
+    exit_code: int | None
+    ended_at: float | None
+
+
+def read_turn(directory: Path) -> Turn:
+    """Prefer the wrapper's identity. Older workers only recorded the child's pid."""
+    turn = metadata(directory / "turn.json")
+    written = mtime(directory / "turn.json")
+    ended = mtime(directory / "exit_code")
+    code = read_int(directory / "exit_code") if ended is not None and ended >= (written or 0) else None
+    pid = turn.get("wrapper_pid") or read_int(directory / "pid")
+    alive = code is None and pid_alive(pid, turn.get("wrapper_start_ticks"))
+    beat = metadata(directory / "beat.json")
+    started = timestamp(turn.get("started_at")) or written or mtime(directory / "brief.md")
+    active = timestamp(beat.get("last_event_at"))
+    if not turn and active is None:
+        active = mtime(directory / "events.jsonl")
+    orphaned = not alive and code is None and (written is not None or pid is not None or active is not None)
+    return Turn(
+        number=turn.get("turn", 0), events_offset=turn.get("events_offset", 0),
+        started_at=started, last_event_at=active,
+        inflight_cmd_since=timestamp(beat.get("inflight_cmd_since")) if alive else None,
+        pid=pid, alive=alive, orphaned=orphaned, exit_code=code, ended_at=ended if code is not None else None,
+    )
+
+
 # ---- boundary: files and session registry -----------------------------------------
 
 
@@ -202,10 +302,17 @@ def update(run_dir: Path, change: Callable[[Data], Data], now: datetime | None =
     return data
 
 
-def mark_running(run_dir: Path, key: str, model: str) -> None:
+def mark_running(run_dir: Path, key: str, model: str, now: datetime | None = None) -> None:
     """Record a dispatch for codex_worker.py; skipped when the run has no run.json yet."""
     if run_file(run_dir).exists():
-        update(run_dir, lambda d: set_issue(d, key, "running", datetime.now().astimezone(), model=model))
+        now = now or datetime.now().astimezone()
+        update(run_dir, lambda d: set_issue(d, key, "running", now, model=model), now)
+
+
+def mark_ended(run_dir: Path, key: str, worker_status: str | None, reason: str | None, now: datetime) -> None:
+    """A turn ending is progress. The orchestrator still verifies the outcome."""
+    if run_file(run_dir).exists():
+        update(run_dir, lambda d: set_issue(d, key, "ended", now, worker_status=worker_status, reason=reason or "other"), now)
 
 
 def own_session() -> tuple[str, str]:

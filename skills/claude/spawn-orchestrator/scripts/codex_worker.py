@@ -9,6 +9,8 @@ One run directory per issue holds everything the orchestrator needs:
   last.md       the final agent message of the most recent turn
   thread_id     the Codex thread id from the first `thread.started` event
   pid           the live codex process id while a turn is running
+  turn.json     current turn, wrapper identity and event stream offset
+  beat.json     last event and oldest open command in this turn
   exit_code     the exit code of the most recent turn
 
 Subcommands:
@@ -41,11 +43,14 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Literal
+from typing import Callable, Iterable, Literal
 
 import run_state
+from run_state import pid_alive, read_int
 
 DEFAULT_MODEL = "gpt-6.3-astra"
 DEFAULT_EFFORT = "xhigh"
@@ -86,22 +91,24 @@ NETWORK_MARKERS = (
 # ---------------------------------------------------------------------------
 
 
-def read_events(path: Path) -> list[dict]:
-    events: list[dict] = []
+def parse_event(line: str) -> dict | None:
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+        return None
+    if "item" in event and not isinstance(event["item"], dict):
+        return None
+    return event
+
+
+def read_events(path: Path, offset: int = 0) -> list[dict]:
     if not path.exists():
-        return events
+        return []
     with path.open(encoding="utf-8") as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(event, dict):
-                events.append(event)
-    return events
+        handle.seek(offset)
+        return [event for line in handle if (event := parse_event(line)) is not None]
 
 
 def split_turns(events: Iterable[dict]) -> list[list[dict]]:
@@ -175,10 +182,34 @@ def classify_boundary(output: str) -> tuple[str, str]:
 def worker_status_from(text: str | None) -> str | None:
     if not text:
         return None
+    first = text.partition("\n")[0].strip()
+    if first.startswith("STATUS:"):
+        status = first.removeprefix("STATUS:").strip()
+        if status in (*WORKER_STATUSES, "review-pass", "review-fail"):
+            return status
     for status in WORKER_STATUSES:
         if re.search(rf"\b{re.escape(status)}\b", text):
             return status
     return None
+
+
+def classify_failure(turn: list[dict]) -> str:
+    for event in reversed(turn):
+        if event.get("type") not in ("turn.failed", "error"):
+            continue
+        error = event.get("error") or event
+        message = str(error.get("message", "") if isinstance(error, dict) else error).lower()
+        if "wrapper-killed" in message:
+            return "wrapper-killed"
+        if "thread mismatch" in message:
+            return "thread-mismatch"
+        if "flagged for" in message or "content filter" in message or "content_filter" in message:
+            return "content-filter"
+        if "usage limit" in message:
+            return "usage-limit"
+        if "at capacity" in message:
+            return "model-capacity"
+    return "other"
 
 
 @dataclass
@@ -191,6 +222,9 @@ class Status:
     denials: int
     exit_code: int | None
     pid: int | None
+    reason: str | None = None
+    last_event_age: int | None = None
+    inflight_cmd_age: int | None = None
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
@@ -205,20 +239,27 @@ def compute_status(events: list[dict], exit_code: int | None, pid_alive: bool, p
 
     if pid_alive:
         state = "running"
-    elif "turn.failed" in types or "error" in types:
+    elif "turn.failed" in types:
         state = "failed"
     elif "turn.completed" in types:
         state = "failed" if exit_code not in (None, 0) else "completed"
+    elif "error" in types:
+        state = "failed"
     elif has_turn_start(last_turn):
         state = "stopped"
+    elif exit_code is not None:
+        state = "failed"
     else:
         state = "not-started"
 
-    last_command = strip_shell_wrapper(commands[-1]["command"]) if commands else None
+    last_command = strip_shell_wrapper(commands[-1].get("command", "")) if commands else None
+    worker_status = worker_status_from(last_agent_message(last_turn))
+    failed = state in ("failed", "stopped") or (state == "completed" and worker_status == "failed")
     return Status(
         thread_id=thread_id_from(events),
         state=state,
-        worker_status=worker_status_from(last_agent_message(last_turn)),
+        worker_status="failed" if failed else worker_status,
+        reason=classify_failure(last_turn) if failed else None,
         turns=len(turns),
         last_command=last_command,
         denials=denials,
@@ -344,6 +385,8 @@ def run_paths(run_dir: Path) -> dict[str, Path]:
         "thread": run_dir / "thread_id",
         "pid": run_dir / "pid",
         "exit": run_dir / "exit_code",
+        "turn": run_dir / "turn.json",
+        "beat": run_dir / "beat.json",
         "worktree": run_dir / "worktree",
     }
 
@@ -352,19 +395,23 @@ def read_text(path: Path) -> str | None:
     return path.read_text(encoding="utf-8").strip() if path.exists() else None
 
 
-def read_int(path: Path) -> int | None:
-    text = read_text(path)
-    return int(text) if text and text.lstrip("-").isdigit() else None
-
-
-def pid_alive(pid: int | None) -> bool:
-    if not pid:
-        return False
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
+def current_status(run_dir: Path, now: float) -> Status:
+    turn = run_state.read_turn(run_dir)
+    paths = run_paths(run_dir)
+    events = read_events(paths["events"], turn.events_offset)
+    status = compute_status(events, turn.exit_code, turn.alive, turn.pid)
+    status.thread_id = read_text(paths["thread"]) or status.thread_id
+    status.turns = turn.number or status.turns
+    if turn.last_event_at is not None:
+        status.last_event_age = max(0, int(now - turn.last_event_at))
+    if turn.orphaned:
+        status.state = "orphaned"
+        status.reason = status.worker_status = None
+    elif turn.inflight_cmd_since is not None:
+        status.inflight_cmd_age = max(0, int(now - turn.inflight_cmd_since))
+    elif turn.alive and now - (turn.last_event_at or turn.started_at or now) > run_state.WORKER_SILENT_AFTER:
+        status.state = "silent"
+    return status
 
 
 def codex_home() -> Path:
@@ -396,17 +443,19 @@ def model_overrides(model: str, effort: str, service_tier: str) -> list[str]:
     return ["-m", model, "-c", f"model_reasoning_effort={effort}", "-c", f'service_tier="{service_tier}"']
 
 
-def contained(command: list[str], run_dir: Path, limits: Containment | None) -> list[str]:
+def contained(command: list[str], run_dir: Path, limits: Containment | None, turn: int = 1) -> list[str]:
     """Wrap a turn in its own systemd user scope when containment is configured.
 
     `systemd-run --scope` execs the command in place, so the spawned process is still codex.
     """
     if limits is None:
         return command
-    unit = re.sub(r"[^A-Za-z0-9_.-]", "-", f"codex-{run_dir.parent.name}-{run_dir.name}-{time.time_ns()}")
+    issue = run_state.worker_issue(run_dir)
+    unit = re.sub(r"[^A-Za-z0-9_.-]", "-", f"codex-{issue.parent.name}-{issue.name}-{time.time_ns()}")
     properties = {"TasksMax": limits.tasks_max, "MemoryHigh": limits.memory_high, "MemoryMax": limits.memory_max}
     return [
         "systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={limits.slice}", f"--unit={unit}",
+        f"--description=codex {issue.parent.name}/{issue.name} turn {turn}",
         *(arg for name, value in properties.items() if value is not None for arg in ("-p", f"{name}={value}")),
         "--", *command,
     ]
@@ -421,64 +470,177 @@ def containment_from(args: argparse.Namespace) -> Containment | None:
     return Containment(args.slice, args.tasks_max, args.memory_high, args.memory_max)
 
 
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def write_metadata(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def next_turn(paths: dict[str, Path]) -> int:
+    previous = run_state.metadata(paths["turn"]).get("turn")
+    if previous is None:
+        previous = len(split_turns(read_events(paths["events"])))
+    return previous + 1
+
+
+def stream_events(
+    lines: Iterable[str], paths: dict[str, Path], expected_thread: str | None, now: Callable[[], datetime]
+) -> bool:
+    """Append events and publish only timing metadata. Stop on a different thread."""
+    commands: dict[str, str] = {}
+    with paths["events"].open("a", encoding="utf-8") as events:
+        for line in lines:
+            events.write(line if line.endswith("\n") else line + "\n")
+            events.flush()
+            event = parse_event(line)
+            if event is None:
+                continue
+            stamp = now().isoformat()
+            kind = event["type"]
+            item = event.get("item") or {}
+            if item.get("type") == "command_execution":
+                key = item.get("id", "")
+                if kind == "item.started":
+                    commands.setdefault(key, stamp)
+                elif kind == "item.completed":
+                    commands.pop(key, None)
+            write_metadata(paths["beat"], {
+                "last_event_at": stamp, "last_type": kind, "inflight_cmd_since": next(iter(commands.values()), None),
+            })
+            if not thread_matches(event, expected_thread):
+                message = f"thread mismatch: expected {expected_thread}, got {event.get('thread_id')}"
+                events.write(json.dumps({"type": "error", "message": message}) + "\n")
+                return False
+            if kind == "thread.started" and expected_thread is None:
+                paths["thread"].write_text(event.get("thread_id", ""), encoding="utf-8")
+    return True
+
+
+def record_turn(issue: Path, now: datetime, status: Status | None = None) -> None:
+    """A missing or unreadable orchestrator ledger must never block the worker."""
+    try:
+        if status is None:
+            run_state.mark_running(issue.parent, issue.name, "codex", now)
+        else:
+            run_state.mark_ended(issue.parent, issue.name, status.worker_status, status.reason, now)
+    except Exception as exc:
+        print(f"run.json not updated: {exc}", file=sys.stderr)
+
+
+def interrupt_child(process: subprocess.Popen, sig: int) -> None:
+    with suppress(ProcessLookupError):
+        os.killpg(process.pid, sig)
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        with suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=5)
+
+
+def finish_turn(run_dir: Path, number: int, offset: int, code: int, ended: datetime) -> Status:
+    """Publish the report before the exit marker, even for a turn with no events."""
+    paths = run_paths(run_dir)
+    events = read_events(paths["events"], offset)
+    status = compute_status(events, code, False, None)
+    status.thread_id = read_text(paths["thread"]) or status.thread_id
+    status.turns = number
+    final = last_agent_message(events) if status.state == "completed" else f"STATUS: failed\nReason: {status.reason}"
+    paths["last"].write_text((final or "") + "\n", encoding="utf-8")
+    paths["exit"].write_text(str(code), encoding="utf-8")
+    paths["pid"].unlink(missing_ok=True)
+    record_turn(run_state.worker_issue(run_dir), ended, status)
+    return status
+
+
+class WrapperKilled(Exception):
+    pass
+
+
 def run_turn(
-    command: list[str], stdin_path: Path, worktree: Path, run_dir: Path, expected_thread: str | None, limits: Containment | None
+    command: list[str], stdin_path: Path, worktree: Path, run_dir: Path, expected_thread: str | None,
+    limits: Containment | None, *, now: Callable[[], datetime] = utc_now, turn_number: int | None = None,
 ) -> int:
     paths = run_paths(run_dir)
-    command = contained(command, run_dir, limits)
-    terminal = session_terminal()
-    with stdin_path.open("rb") as stdin, paths["events"].open("a", encoding="utf-8") as events, paths["stderr"].open(
-        "a", encoding="utf-8"
-    ) as stderr:
-        process = subprocess.Popen(
-            command,
-            stdin=stdin,
-            stdout=subprocess.PIPE,
-            stderr=stderr,
-            cwd=str(worktree),
-            text=True,
-            start_new_session=True,
-            # Rayon-based tools (ruff, ty, oxfmt) otherwise use every core; a caller's own value wins.
-            env={**os.environ, "RAYON_NUM_THREADS": os.environ.get("RAYON_NUM_THREADS", "4")},
-        )
-        paths["pid"].write_text(str(process.pid), encoding="utf-8")
-        report_status(terminal, status_report(run_dir.name, "working"))
-        mismatch = False
-        assert process.stdout is not None
-        for line in process.stdout:
-            events.write(line)
-            events.flush()
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if event.get("type") != "thread.started":
-                continue
-            if not thread_matches(event, expected_thread):
-                mismatch = True
-                events.write(json.dumps({"type": "error", "message": f"thread mismatch: expected {expected_thread}, got {event.get('thread_id')}"}) + "\n")
-                events.flush()
-                os.killpg(process.pid, signal.SIGTERM)
-                break
-            if expected_thread is None:
-                paths["thread"].write_text(event.get("thread_id", ""), encoding="utf-8")
-        exit_code = process.wait()
-    paths["pid"].unlink(missing_ok=True)
-    paths["exit"].write_text(str(exit_code), encoding="utf-8")
+    issue = run_state.worker_issue(run_dir)
+    number = turn_number or next_turn(paths)
+    offset = paths["events"].stat().st_size if paths["events"].exists() else 0
+    started = now()
+    process: subprocess.Popen | None = None
+    terminal = None
+    killed = exit_code = None
+    mismatch = False
 
-    all_events = read_events(paths["events"])
-    turns = split_turns(all_events)
-    final = last_agent_message(turns[-1]) if turns else None
-    paths["last"].write_text((final or "") + "\n", encoding="utf-8")
+    def on_signal(signum: int, frame: object) -> None:
+        nonlocal killed
+        if killed is None:
+            killed = signum
+            # Let Popen finish so we always own a child we can interrupt.
+            if process is not None and exit_code is None:
+                raise WrapperKilled
 
-    if mismatch:
-        report_status(terminal, status_report(run_dir.name, "error", "opened a different Codex thread"))
-        return THREAD_MISMATCH_EXIT
-    status = compute_status(all_events, exit_code, False, None)
-    report_status(terminal, worker_report(run_dir.name, status))
+    handlers = {sig: signal.signal(sig, on_signal) for sig in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        for name in ("exit", "last", "beat", "pid"):
+            paths[name].unlink(missing_ok=True)
+        write_metadata(paths["turn"], {
+            "turn": number, "started_at": started.isoformat(), "wrapper_pid": os.getpid(),
+            "wrapper_start_ticks": run_state.pid_start_ticks(os.getpid()),
+            "events_offset": offset,
+        })
+        record_turn(issue, started)
+        terminal = session_terminal()
+        with stdin_path.open("rb") as stdin, paths["stderr"].open("a", encoding="utf-8") as stderr:
+            if killed:
+                raise WrapperKilled
+            process = subprocess.Popen(
+                contained(command, run_dir, limits, number),
+                stdin=stdin, stdout=subprocess.PIPE, stderr=stderr, cwd=str(worktree),
+                text=True, start_new_session=True,
+                # Rayon-based tools otherwise use every core. A caller's own value wins.
+                env={**os.environ, "RAYON_NUM_THREADS": os.environ.get("RAYON_NUM_THREADS", "4")},
+            )
+            if killed:
+                raise WrapperKilled
+            paths["pid"].write_text(str(process.pid), encoding="utf-8")
+            report_status(terminal, status_report(issue.name, "working"))
+            assert process.stdout is not None
+            mismatch = not stream_events(process.stdout, paths, expected_thread, now)
+            if not mismatch:
+                exit_code = process.wait()
+    except WrapperKilled:
+        pass
+    finally:
+        # A second shutdown signal must not interrupt cleanup.
+        for sig in handlers:
+            signal.signal(sig, signal.SIG_IGN)
+        try:
+            if process is not None and process.stdout is not None:
+                process.stdout.close()
+                if exit_code is None:
+                    try:
+                        interrupt_child(process, signal.SIGTERM if mismatch else signal.SIGINT)
+                    except (OSError, subprocess.TimeoutExpired) as exc:
+                        print(f"could not interrupt worker {process.pid}: {exc}", file=sys.stderr)
+            if killed:
+                exit_code = 128 + killed
+                with paths["events"].open("a", encoding="utf-8") as events:
+                    events.write(json.dumps({"type": "error", "message": "wrapper-killed"}) + "\n")
+            elif mismatch:
+                exit_code = THREAD_MISMATCH_EXIT
+            status = finish_turn(run_dir, number, offset, exit_code if exit_code is not None else 1, now())
+            report_status(terminal, worker_report(issue.name, status))
+        finally:
+            for sig, handler in handlers.items():
+                signal.signal(sig, handler)
     print(format_status(status, run_dir))
+    if mismatch:
+        return THREAD_MISMATCH_EXIT
     return 0 if status.state == "completed" else 1
-
 
 
 def status_text(text: str, limit: int) -> str:
@@ -538,6 +700,15 @@ def format_status(status: Status, run_dir: Path) -> str:
         f"turns: {status.turns}",
         f"denials: {status.denials}",
     ]
+    if status.last_event_age is not None:
+        lines.append(f"last event {status.last_event_age // 60}m ago")
+    if status.inflight_cmd_age is not None:
+        lines.append(f"in-flight command {status.inflight_cmd_age // 60}m")
+    if status.reason:
+        lines.append(f"reason: {status.reason}")
+    if status.reason == "content-filter":
+        lines.append("Reword the brief without security-sounding words and save it to a prompt file. "
+                     'Then run codex_worker.py resume --run-dir "$RUN" --prompt /path/to/prompt.md')
     if status.last_command:
         lines.append(f"last command: {status.last_command}")
     if status.exit_code is not None:
@@ -549,14 +720,6 @@ def format_status(status: Status, run_dir: Path) -> str:
 # ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
-
-
-def record_dispatch(run_dir: Path) -> None:
-    """Mark the issue running in the run's run.json; never blocks the worker."""
-    try:
-        run_state.mark_running(run_dir.parent, run_dir.name, "codex")
-    except Exception as exc:
-        print(f"run.json not updated: {exc}", file=sys.stderr)
 
 
 def cmd_start(args: argparse.Namespace) -> int:
@@ -580,7 +743,6 @@ def cmd_start(args: argparse.Namespace) -> int:
         "--thread-source", "subagent",
         "-",
     ]
-    record_dispatch(run_dir)
     return run_turn(command, paths["brief"], worktree, run_dir, None, containment_from(args))
 
 
@@ -592,11 +754,11 @@ def cmd_resume(args: argparse.Namespace) -> int:
     if not thread_id or not worktree_text:
         print("run dir has no thread_id or worktree; start first", file=sys.stderr)
         return 2
-    if pid_alive(read_int(paths["pid"])):
+    if run_state.read_turn(run_dir).alive or pid_alive(read_int(paths["pid"])):
         print("a turn is still running; stop it before resuming", file=sys.stderr)
         return 2
     prompt = Path(args.prompt).expanduser()
-    turn_number = len(split_turns(read_events(paths["events"]))) + 1
+    turn_number = next_turn(paths)
     saved_prompt = run_dir / f"prompt-{turn_number}.md"
     shutil.copyfile(prompt, saved_prompt)
     command = [
@@ -605,20 +767,17 @@ def cmd_resume(args: argparse.Namespace) -> int:
         *approval_overrides(not args.no_network),
         "-",
     ]
-    record_dispatch(run_dir)
-    return run_turn(command, saved_prompt, Path(worktree_text), run_dir, thread_id, containment_from(args))
+    return run_turn(command, saved_prompt, Path(worktree_text), run_dir, thread_id, containment_from(args), turn_number=turn_number)
 
 
 def cmd_status(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir).expanduser().resolve()
-    paths = run_paths(run_dir)
-    pid = read_int(paths["pid"])
-    status = compute_status(read_events(paths["events"]), read_int(paths["exit"]), pid_alive(pid), pid)
+    status = current_status(run_dir, time.time())
     if args.json:
         print(json.dumps(status.as_dict(), indent=2))
     else:
         print(format_status(status, run_dir))
-    return 0
+    return 1 if status.state in ("silent", "orphaned") else 0
 
 
 def cmd_denials(args: argparse.Namespace) -> int:
