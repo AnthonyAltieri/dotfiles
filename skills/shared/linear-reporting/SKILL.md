@@ -108,6 +108,8 @@ Find the workpad before creating one: list the issue's comments and look for the
 
 Edit it when the state changes, not on a timer: when the plan is set, when the pull request opens, when the work is blocked, and when it is done. Four or five edits over an issue's life is normal. Delete lines that stopped being true, because the workpad is not a log. Omit a section that has nothing in it.
 
+A workpad never has an agent-notes section, a command list, log lines or commit hashes. Test commands and their output go in the pull request; Verified says in one sentence what was checked and that it passed, with a link.
+
 Keep it to about 120 words. State each fact in one section only: a number given in the opening sentences does not return under Verified. Once the pull request is open, the checklist has done its job for the reader, so cut it down to the steps that remain.
 
 `worker-block.md`, beside this file, is the same rule written for a worker brief.

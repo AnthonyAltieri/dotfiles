@@ -93,7 +93,7 @@ When the user asks what is blocked, queued, or unattended, `run.json` issue stat
 
 Each Monitor line is one health change or one poll result. For a `poll` line, act on it as the repository's instructions for that poll say, or report it if they say nothing. For a health change, post it at once, in one line, then:
 
-- **needs you:** quote the question, the permission prompt, the first numbered heading of its `NEEDS YOUR ATTENTION` block, or, without one, Haiku's one-line summary, and say which session to answer in. Answers must be given there: a message from this root carries no user authority.
+- **needs you:** quote the question, the permission prompt, the first numbered heading of its `NEEDS YOUR ATTENTION` block, or, without one, Haiku's one-line summary, written so the user can answer it here. When they answer here, send the answer on yourself (see Messages to Orchestrators).
 - **stalled:** read the orchestrator's `state.md` and run directory, then tell the user what is stuck and offer options with a recommendation, as `$spawn-orchestrator` does for a stalled worker. A finished run also shows as stalled until it settles; say so when the ledger shows every issue terminal.
 - **hung:** report it with the silent duration. Do not message a hung session; the user decides whether to interrupt it.
 - **dead:** report the last update, the run directory, and the resume command `claude --resume <name>`.
@@ -103,13 +103,15 @@ Never resume, interrupt, rename, or restart another session yourself.
 
 ## Messages to Orchestrators
 
-Use `SendMessage` only to give an orchestrator a fact it cannot see from its own run, and say what to verify:
+The user runs the fleet from this session. When they give an instruction, a priority or an answer meant for another session, send it there yourself with `SendMessage`, quoting their words exactly and labelling it `From Anthony, via root:`. Never ask them to paste it into another tab. Then say in one line what you sent and to whom. If the session replies that it can only accept that approval typed by the user, tell the user that once, with the exact words to type.
+
+Also use `SendMessage` to give an orchestrator a fact it cannot see from its own run, and say what to verify:
 
 - another orchestrator owns or is changing the same files or API;
 - an issue it is waiting on was merged by another orchestrator;
 - a shared resource (an exclusive test database, ports, the merge queue, disk) is contended by another orchestrator.
 
-Write one short message with the evidence and the source (PR link, commit, run directory). Never ask an orchestrator for status, never relay the user's answers or approvals, and never tell it what to dispatch. It verifies the fact and decides itself.
+Write one short message with the evidence and the source (PR link, commit, run directory). Never ask an orchestrator for status, and never present your own view as the user's instruction. It verifies facts and decides itself.
 
 ## Initiative Updates
 
