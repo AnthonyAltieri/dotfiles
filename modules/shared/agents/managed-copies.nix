@@ -102,6 +102,8 @@ let
       (managedExecutableFile ".claude/statusline-command.sh" ../../../home/.claude/statusline-command.sh)
       (managedExecutableFile ".claude/hooks/herdr-agent-state.sh" ../../../home/.claude/hooks/herdr-agent-state.sh)
       (managedExecutableFile ".claude/hooks/session_state.py" ../../../home/.claude/hooks/session_state.py)
+      (managedExecutableFile ".claude/hooks/block-env-dump.py" ../../../home/.claude/hooks/block-env-dump.py)
+      (managedExecutableFile ".claude/hooks/message_rules.py" ../../../home/.claude/hooks/message_rules.py)
     ];
 
   targetIsSafe = target:

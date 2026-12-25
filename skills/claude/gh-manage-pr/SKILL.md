@@ -21,7 +21,7 @@ Create or update a pull request with the GitHub CLI (`gh`). Images and videos go
 
 1. Resolve PR context.
    - Check for an existing PR: `gh pr view --json number,url,title,body,baseRefName,headRefName`
-   - No PR: prepare `gh pr create --draft`. Omit `--draft` only when the user explicitly asks for a ready-for-review/open PR.
+   - No PR: prepare `gh pr create --draft`. Omit `--draft` when the user asks for a ready PR or the work is already verified. Marking your own verified PR ready needs no further approval where the user has given a standing yes.
    - PR exists: prepare `gh pr edit`.
 2. Analyze changes against the base branch.
    - Use the existing PR's `baseRefName`, an explicitly requested base, or `gh repo view --json defaultBranchRef`.

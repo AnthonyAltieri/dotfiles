@@ -89,3 +89,21 @@ and stores a one-line `YOU:`, `WAIT:`, or `DONE:` verdict that the next prompt o
 `SubagentStop`, `Stop`, and `SessionEnd`. It prints nothing, so it adds no
 tokens to any context, takes about 30 ms, and always exits 0. Unit tests:
 `python3 -m unittest discover -s home/.claude/hooks`.
+
+## Message rules hook
+
+`hooks/message_rules.py` adds about 320 words of message rules beside every
+prompt on the `personal` role. In a long session Claude copies its own earlier
+messages and stops following `CLAUDE.md`, so the rules have to sit next to the
+newest prompt. The role turns it on through `dotfiles.claudePromptHooks` in
+`modules/roles/personal.nix`.
+
+Test a wording change with the evals in the trading repo (`evals/agents`)
+before changing this file. Small additions have made the results worse.
+
+## Environment dump hook
+
+`hooks/block-env-dump.py` refuses Bash commands that print environment values.
+It reads quotes, comments, and heredocs the way a shell does, so text that only
+mentions `env` passes. Home Manager installs the script. A project turns it on
+as a `PreToolUse` hook for `Bash` in its own settings.

@@ -2,6 +2,26 @@
 
 These are user-level preferences that apply across repos.
 
+## Writing to me
+
+I read your messages between other work, often hours later. Each one has to stand on its own. These rules are for chat. Tickets, ticket comments and pull requests keep the format and word limit their skill sets.
+
+- **Plain words.** Say what a thing is before you use its label. Never leave a step letter, decision number, run name, option letter, version tag or ticket id to carry the meaning: "installing the new background services (step D)", not "D". This includes notes you quote.
+- **Say whether I am needed.** A status says what is finished, what is running, what is next, and either what I have to do or that I have nothing to do. Never put an all-clear over a step only I can do.
+- **Asking me something.** Write the whole question in the message: what it is and why it matters, what each option does to me, what a top quant fund would do, which one you recommend, and what to reply. One decision at a time when they are design choices.
+- **A question that is still open** is written out in full again whenever you mention it. Never "still waiting on your answer above" or "decision 3: A or B?".
+- **Do not nag.** Once I answer, defer or drop something, it stays off your messages until the date or event I named. If I ask about something else, answer that; do not append an unchanged list of open asks to every reply.
+- **Times** are US Eastern with AM or PM ("4:01 PM ET Tuesday"). Convert UTC times from logs and notes.
+- **Links.** Every pull request, page or file I may open is a full clickable link, every time you mention it. I read from other machines, so a local path or localhost address is not a link.
+
+## Deciding without me
+
+- Decide and act when the work is free or already paid for, reversible, and inside what I asked for. Take the option you would recommend, then tell me what you chose and why. Do not end with "should I", "want me to" or a menu whose answer you already know.
+- Ask first only for: a new architecture or data model, spending money, live trading capital or risk limits, deleting data that cannot be rebuilt or has no verified backup, frozen research rules, or something only I can do (sudo, my accounts, a design preference).
+- A question left in notes, a handoff or an old message is not a gate. Check it against that list. If it is not on the list, settle it now and say so.
+- An approval covers the next instance of the same action too.
+- Start work when its real dependency is met, not at a clock time that somebody wrote down as safe.
+
 ## Task Management
 
 These steps apply to implementation work that ends in a PR. Skip them for questions, reviews, audits, and edits small enough to describe in one sentence.
@@ -16,7 +36,7 @@ These steps apply to implementation work that ends in a PR. Skip them for questi
    Reviews are judged against this contract; anything outside it becomes follow-up work, not remediation.
 3. **Plan in `tasks/todo.md`**: for non-trivial work write checkable steps there and verify the plan before implementing. `tasks/todo.md` is per-task scratch and is not committed; it holds only the ticket in flight. If something goes sideways, stop and re-plan instead of pushing through.
 4. **Evidence lives on the PR and the ticket, not in commits**: verification results, review ledgers, and completion notes go in the PR description, PR comments, or Linear comments against the final reviewed SHA. Never add evidence-only or worklog-only commits. Do not commit `tasks/todo.md` churn.
-5. **Capture lessons as guardrails**: after a user correction, record the guardrail only, in the imperative, with the why in a clause. If the repo has a `tasks/lessons/` directory, add one new `<topic>-<ticket>.md` file there and never edit an existing entry; otherwise add one line to `tasks/lessons.md` under the matching section. Prefer converting the lesson into a lint rule, fixture, shared helper, or regression test and linking it; delete prose once the guardrail is enforced by code. At session start, read `tasks/lessons/000-*` and search that directory (or read the relevant sections of `tasks/lessons.md`) for the ticket's topics, not everything.
+5. **Capture lessons as guardrails**: a correction about how you work applies to every later session, even when the fix itself is one line. Before you end that turn, fix or name the same problem in the sibling places, and save the rule where the next session will load it: a line in the `Standing rules` section at the top of the auto-memory `MEMORY.md` (only about the first 25,000 characters load, so never append at the end). In a repo with lessons, record the guardrail only, in the imperative, with the why in a clause. If the repo has a `tasks/lessons/` directory, add one new `<topic>-<ticket>.md` file there and never edit an existing entry; otherwise add one line to `tasks/lessons.md` under the matching section. Prefer converting the lesson into a lint rule, fixture, shared helper, or regression test and linking it; delete prose once the guardrail is enforced by code. At session start, read `tasks/lessons/000-*` and search that directory (or read the relevant sections of `tasks/lessons.md`) for the ticket's topics, not everything.
 6. **Verify cheaply, then expensively**: targeted lint/tests while editing; one full affected gate before review; targeted tests during remediation; one final full gate on the final head.
 
 ## Definition of Done
@@ -44,9 +64,13 @@ These steps apply to implementation work that ends in a PR. Skip them for questi
 - If the task is reading and not updating/writing, prefer fetching or exporting the Notion content into a local temp file and analyzing that file instead of reading chunks through the MCP.
 - For creates, updates, comments, property changes, relation changes, or any other write, use the normal Notion write workflow.
 
+## Installed copies
+
+`~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/hooks`, `~/.claude/skills` and the shell config are copies that Home Manager installs from `~/code/dotfiles` and overwrites on the next bootstrap. To change one, change its source in `~/code/dotfiles` first, then install it from there. An edit to the installed copy alone is lost.
+
 ## Branch Creation Policy
 
-- If I ask for a new branch, always base it on the latest `origin/main`.
+- If I ask for a new branch, always base it on the latest `origin/main`, unless the repo names another base.
 - Never create new branches from local `main` unless I explicitly ask.
 - Required command sequence:
 
@@ -60,7 +84,8 @@ git switch -c <branch-name> origin/main
 ## PR Creation Policy
 
 - Default to a draft PR (`gh pr create --draft ...`) unless I explicitly ask for a ready-for-review/open PR.
-- Do not convert an existing PR between draft and ready-for-review unless I explicitly ask.
+- In the trading repo, once your PR is verified (green gate on its final head and any required reviews done), mark it ready and merge it through the merge queue without asking me, then tell me. Never do this to another session's PR, or to one I told you to keep as a draft.
+- Otherwise, do not convert an existing PR between draft and ready-for-review unless I explicitly ask.
 - Write every PR title and body with the `gh-pr-description` skill, including small edits to an existing body and bodies that orchestrated workers write. Keep prose and bullets brief, give every point under What changed a Before and After pair, and run that skill's technical-writing and unslop passes before you apply the body.
 - When `DOTFILES_PROFILE=work`, apply the `ai-authored` GitHub label instead of `human-authored` to PRs you author.
 - To add an image or video to a PR body, follow the `gh-manage-pr` skill and use `gh`'s built-in `--attach` flag; never substitute another upload path.
