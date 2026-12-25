@@ -94,6 +94,12 @@
         codex-thread-manager = pkgs.codex-thread-manager;
         observe = pkgs.observe;
       }
+      // lib.optionalAttrs (system == "x86_64-linux") {
+        trading-agent-tools = import ./pkgs/trading-agent-tools.nix {
+          inherit pkgs;
+          unstable = inputs.nixpkgs-unstable.legacyPackages.${system};
+        };
+      }
     );
 
     darwinConfigurations = {
