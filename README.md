@@ -236,6 +236,25 @@ Each agent has its own `design-variations` and `spawn-orchestrator` skills. For 
 
 Codex additionally gets `generate-sprite-sheets`, `gh-pr-body`, and `ultragoal`. Claude additionally gets `gh-manage-pr` and `root-orchestrator`, which watches every orchestrator session on a repository, posts a health summary every 10 minutes, and flags stalled, hung, or dead orchestrators.
 
+### Codebase improvement skills
+
+These shared skills adapt [Theo's ten prompts](https://x.com/theo/status/2136193752117252340). Use `$name` in Codex or `/name` in Claude Code, followed by the scope and desired outcome. For example, try `$tool-call-wins last 30 days in this repo` or `/tool-call-wins last 30 days in this repo`.
+
+| Skill | Example request |
+| --- | --- |
+| [agent-retention](skills/shared/agent-retention/SKILL.md) | Check whether both profiles keep six months of agent history. |
+| [compute-wins](skills/shared/compute-wins/SKILL.md) | Find what exhausts RAM when three worktrees build at once. |
+| [tool-call-wins](skills/shared/tool-call-wins/SKILL.md) | Rank commands by how much time I could save per session. |
+| [10x-hunt](skills/shared/10x-hunt/SKILL.md) | Look for a 10× speedup when opening a large project. |
+| [history-evals](skills/shared/history-evals/SKILL.md) | Turn repeated agent mistakes into reproducible local evals. |
+| [slop-audit](skills/shared/slop-audit/SKILL.md) | Review every source and test file in this package for unnecessary code. |
+| [cost-wins](skills/shared/cost-wins/SKILL.md) | Estimate how much we could save by batching dashboard queries. |
+| [backlog-triage](skills/shared/backlog-triage/SKILL.md) | Preview duplicate and resolved issues and pull requests. |
+| [test-prune](skills/shared/test-prune/SKILL.md) | Find redundant tests while protecting those that caught regressions. |
+| [ci-wins](skills/shared/ci-wins/SKILL.md) | Find ways to halve release time and estimate monthly runner costs. |
+
+Ask explicitly for implementation or publication when you want it. `slop-audit` only reports findings. `backlog-triage` previews the proposed closures for approval and checks for new activity before acting.
+
 ### Blood
 
 The [Blood skill](skills/shared/blood/SKILL.md), references and examples come from [anomalyco/blood@5acfa5e](https://github.com/anomalyco/blood/tree/5acfa5e1b0812020c46f0ab8471ccbb98ed141da/skills/blood) under the [MIT license](skills/shared/blood/LICENSE.txt). The three maintenance scripts require a Blood source checkout and stay upstream.
