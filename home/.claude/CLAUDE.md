@@ -60,7 +60,8 @@ git switch -c <branch-name> origin/main
 ## PR Creation Policy
 
 - Default to a draft PR (`gh pr create --draft ...`) unless I explicitly ask for a ready-for-review/open PR.
-- Do not convert an existing PR between draft and ready-for-review unless I explicitly ask.
+- In the trading repo, once your PR is verified (green gate on its final head and any required reviews done), mark it ready and merge it through the merge queue without asking me, then tell me. Never do this to another session's PR, or to one I told you to keep as a draft.
+- Otherwise, do not convert an existing PR between draft and ready-for-review unless I explicitly ask.
 - Write every PR title and body with the `gh-pr-description` skill, including small edits to an existing body and bodies that orchestrated workers write. Keep prose and bullets brief, give every point under What changed a Before and After pair, and run that skill's technical-writing and unslop passes before you apply the body.
 - When `DOTFILES_PROFILE=work`, apply the `ai-authored` GitHub label instead of `human-authored` to PRs you author.
 - To add an image or video to a PR body, follow the `gh-manage-pr` skill and use `gh`'s built-in `--attach` flag; never substitute another upload path.

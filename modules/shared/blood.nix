@@ -24,11 +24,18 @@ let
     pkgs.gnutar
     pkgs.gzip
   ];
+
+  # pkgs.clang also ships cc, c++, cpp and ld. On PATH they shadow GCC, and
+  # trading's release builder refuses to run when it finds two cc wrappers.
+  clangOnly = pkgs.runCommand "clang-only" { } ''
+    mkdir -p $out/bin
+    ln -s ${pkgs.clang}/bin/clang ${pkgs.clang}/bin/clang++ $out/bin/
+  '';
 in
 lib.mkIf enable {
   # Blood links native code with Clang 16+. macOS uses the Xcode Command Line
   # Tools' clang, so only Linux needs it from nixpkgs.
-  home.packages = lib.optionals (platform == "linux") [ pkgs.clang ];
+  home.packages = lib.optionals (platform == "linux") [ clangOnly ];
 
   home.sessionPath = [ "${bloodRoot}/bin" ];
 
