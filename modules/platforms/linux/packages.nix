@@ -9,7 +9,6 @@ in
   home.packages = with pkgs; [
     _1password-cli
     bat
-    bun
     fd
     fzf
     gh
@@ -20,6 +19,8 @@ in
     tree-sitter
     uv
   ] ++ [
+    # nixpkgs 25.05 stops at Bun 1.2; Motel in the trading repo needs 1.3 or newer.
+    unstable.bun
     unstable.cargo
     unstable.rustc
   ];
