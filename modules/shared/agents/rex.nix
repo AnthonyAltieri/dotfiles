@@ -1,12 +1,12 @@
 { config, lib, ... }:
 {
   # `rex skill setup` installs Rex's skill stub (~/.claude/skills/rex and
-  # ~/.agents/skills/rex) and its SessionStart hook. The stub reads its guide
-  # from the installed rex, so Rex keeps owning the text. Claude's hook is also
-  # declared in home/.claude/settings.json, because that file is a managed copy
-  # rewritten on every switch; setup then finds it current and leaves the file
-  # alone. On macOS the Rex app installs rex in ~/.local/bin; on Linux it comes
-  # from the Rex Home Manager module.
+  # ~/.agents/skills/rex) and its SessionStart and UserPromptSubmit hooks. The
+  # stub reads its guide from the installed rex, so Rex keeps owning the text.
+  # Claude's hooks are also declared in home/.claude/settings.json, because that
+  # file is a managed copy rewritten on every switch; setup then finds them
+  # current and leaves the file alone. On macOS the Rex app installs rex in
+  # ~/.local/bin; on Linux it comes from the Rex Home Manager module.
   home.activation.dotfilesRexAgentSkill =
     lib.hm.dag.entryAfter [ "dotfilesAgentManagedCopies" ] ''
       rex_bin=""
