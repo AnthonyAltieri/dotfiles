@@ -21,10 +21,17 @@ vim.env.HERDR_ENV = nil
 vim.env.HERDR_SOCKET_PATH = nil
 vim.env.HC_TERMINAL_ID = nil
 vim.env.REX_SESSION = nil
+vim.env.REX_BLOCK = nil
 nav.navigate("h", { run = record })
 assert(#calls == 0, "expected no herdr call outside herdr")
 
--- Inside Rex: an edge move asks Rex to focus the next pane in this session.
+-- Inside Rex 1.1, which sets only REX_BLOCK: the block ID selects the session.
+vim.env.REX_BLOCK = "block:xyz"
+nav.navigate("h", { run = record })
+assert(calls[1] == "rex focus -s block:xyz left", "unexpected rex call: " .. tostring(calls[1]))
+calls = {}
+
+-- Inside an older Rex, which sets both: only the session ID is accepted.
 vim.env.REX_SESSION = "session:abc"
 nav.navigate("h", { run = record })
 assert(calls[1] == "rex focus -s session:abc left", "unexpected rex call: " .. tostring(calls[1]))
